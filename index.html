@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ANN115 · Proyecto de Análisis Climático y FV</title>
+  <style>
+    /* ── Reset & base ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #060d1f;
+      --surface:   rgba(255,255,255,.05);
+      --border:    rgba(255,255,255,.10);
+      --text:      #e8f2ff;
+      --muted:     #6b8db5;
+      --accent:    #00a8e0;
+      --accent2:   #ff7f0e;
+      --glow-eep:  rgba(0,168,224,.25);
+      --glow-ues:  rgba(255,127,14,.20);
+      --card-h:    rgba(255,255,255,.08);
+      --radius:    20px;
+    }
+    [data-theme="light"] {
+      --bg:       #e8f0fa;
+      --surface:  rgba(255,255,255,.70);
+      --border:   rgba(0,0,80,.10);
+      --text:     #0d1b2e;
+      --muted:    #4a6a90;
+      --card-h:   rgba(255,255,255,.90);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* ── Animated background blobs ────────────────────────────────────── */
+    .bg-canvas {
+      position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    }
+    .blob {
+      position: absolute; border-radius: 50%; filter: blur(80px); opacity: .18;
+      animation: drift 20s ease-in-out infinite alternate;
+    }
+    .blob-1 { width: 600px; height: 600px; background: #00a8e0; top: -150px; left: -120px; animation-duration: 22s; }
+    .blob-2 { width: 500px; height: 500px; background: #ff7f0e; bottom: -100px; right: -80px; animation-duration: 18s; animation-delay: -6s; }
+    .blob-3 { width: 350px; height: 350px; background: #6c63ff; top: 40%; left: 45%; animation-duration: 25s; animation-delay: -12s; }
+    @keyframes drift {
+      0%   { transform: translate(0,0) scale(1); }
+      100% { transform: translate(40px,30px) scale(1.08); }
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────────── */
+    .page {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 0 24px 60px;
+    }
+
+    /* ── Top bar ──────────────────────────────────────────────────────── */
+    .topbar {
+      width: 100%; max-width: 1100px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0;
+    }
+    .topbar-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    .topbar-logo .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .theme-toggle {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s;
+      backdrop-filter: blur(8px);
+    }
+    .theme-toggle:hover { background: var(--card-h); }
+
+    /* ── Hero ─────────────────────────────────────────────────────────── */
+    .hero {
+      max-width: 720px; text-align: center;
+      padding: 60px 0 50px;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 5px 14px;
+      font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--accent); font-weight: 600; margin-bottom: 24px;
+      backdrop-filter: blur(8px);
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800; line-height: 1.15; margin-bottom: 16px;
+      background: linear-gradient(135deg, #e8f2ff 30%, #00a8e0 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    [data-theme="light"] .hero h1 {
+      background: linear-gradient(135deg, #0d1b2e 30%, #0070a0 100%);
+      -webkit-background-clip: text; background-clip: text;
+    }
+    .hero p {
+      font-size: 1.05rem; color: var(--muted); line-height: 1.7;
+      max-width: 580px; margin: 0 auto;
+    }
+
+    /* ── Station pills ────────────────────────────────────────────────── */
+    .station-pills {
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+      margin-top: 28px;
+    }
+    .pill {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 14px;
+      font-size: .78rem; font-weight: 500; color: var(--muted);
+      backdrop-filter: blur(8px);
+    }
+    .pill-dot { width: 7px; height: 7px; border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+    .pill-dot.eep { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .pill-dot.ues { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+
+    /* ── Cards grid ───────────────────────────────────────────────────── */
+    .section-label {
+      width: 100%; max-width: 1100px;
+      font-size: .72rem; font-weight: 700; letter-spacing: .10em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 16px; margin-top: 0;
+    }
+    .grid {
+      width: 100%; max-width: 1100px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 26px 24px;
+      backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; gap: 14px;
+      transition: background .2s, border-color .2s, transform .2s, box-shadow .2s;
+      text-decoration: none; color: inherit;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255,255,255,.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .card:hover {
+      background: var(--card-h);
+      border-color: rgba(255,255,255,.22);
+      transform: translateY(-3px);
+      box-shadow: 0 16px 48px rgba(0,0,0,.35);
+    }
+    .card.featured {
+      border-color: rgba(0,168,224,.35);
+      box-shadow: 0 0 0 1px rgba(0,168,224,.15), 0 8px 32px rgba(0,168,224,.10);
+    }
+    .card.featured:hover {
+      border-color: rgba(0,168,224,.60);
+      box-shadow: 0 0 0 1px rgba(0,168,224,.30), 0 16px 48px rgba(0,168,224,.20);
+    }
+    .card.coming-soon { opacity: .55; cursor: default; pointer-events: none; }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-icon {
+      width: 46px; height: 46px; border-radius: 13px;
+      background: rgba(0,168,224,.15); border: 1px solid rgba(0,168,224,.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .card-icon.orange { background: rgba(255,127,14,.15); border-color: rgba(255,127,14,.25); }
+    .card-icon.purple { background: rgba(108,99,255,.15); border-color: rgba(108,99,255,.25); }
+
+    .card-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+    .badge {
+      font-size: .65rem; font-weight: 700; letter-spacing: .07em;
+      text-transform: uppercase; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid;
+    }
+    .badge-live  { color: #4ade80; border-color: rgba(74,222,128,.35); background: rgba(74,222,128,.10); }
+    .badge-new   { color: #f59e0b; border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.10); }
+    .badge-soon  { color: var(--muted); border-color: var(--border); background: transparent; }
+    .badge-fase  { color: #a78bfa; border-color: rgba(167,139,250,.35); background: rgba(167,139,250,.10); }
+
+    .card h2 { font-size: 1.08rem; font-weight: 700; line-height: 1.3; }
+    .card p  { font-size: .82rem; color: var(--muted); line-height: 1.6; flex: 1; }
+
+    .card-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 10px; border-top: 1px solid var(--border);
+      font-size: .74rem; color: var(--muted);
+    }
+    .card-meta-stations { display: flex; gap: 8px; }
+    .st-tag {
+      display: flex; align-items: center; gap: 4px; font-size: .72rem;
+    }
+    .st-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .arrow {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .9rem; transition: background .15s, transform .15s;
+    }
+    .card:hover .arrow {
+      background: var(--accent); border-color: var(--accent);
+      transform: translateX(3px);
+    }
+
+    /* ── Footer ───────────────────────────────────────────────────────── */
+    .footer {
+      width: 100%; max-width: 1100px;
+      margin-top: 48px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px;
+      padding-top: 24px; border-top: 1px solid var(--border);
+      font-size: .74rem; color: var(--muted);
+    }
+    .footer a { color: var(--muted); text-decoration: none; }
+    .footer a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<div class="bg-canvas">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="page">
+
+  <!-- Top bar -->
+  <nav class="topbar">
+    <div class="topbar-logo">
+      <div class="dot"></div>
+      ANN115 · Análisis Numérico · 2026
+    </div>
+    <button class="theme-toggle" id="theme-btn" title="Cambiar tema">🌙</button>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-badge">
+      🎓 Proyecto de Programación Numérica
+    </div>
+    <h1>Análisis Climático &amp;<br>Planta Fotovoltaica</h1>
+    <p>
+      Sistema integrado de visualización y análisis numérico para estaciones Davis Vantage Pro2
+      y la planta FV de la Escuela de Ingeniería Eléctrica — Universidad de El Salvador.
+    </p>
+    <div class="station-pills">
+      <div class="pill">
+        <div class="pill-dot eep"></div>
+        7GT-EEP · San Luis Talpa · 13.47°N
+      </div>
+      <div class="pill">
+        <div class="pill-dot ues"></div>
+        7GT-UES · Ciudad Universitaria · 13.72°N
+      </div>
+      <div class="pill">
+        <div class="pill-dot" style="background:#4ade80;box-shadow:0 0 6px #4ade80;animation:pulse 2s ease-in-out infinite"></div>
+        Planta FV · EIE-UES
+      </div>
+    </div>
+  </section>
+
+  <!-- Cards -->
+  <p class="section-label">Dashboards disponibles</p>
+  <div class="grid">
+
+    <!-- 1. Dashboard Meteorológico -->
+    <a class="card featured" href="dashboard.html">
+      <div class="card-top">
+        <div class="card-icon">🌦️</div>
+        <div class="card-badges">
+          <span class="badge badge-live">● En vivo</span>
+        </div>
+      </div>
+      <h2>Dashboard Meteorológico</h2>
+      <p>
+        Condiciones en tiempo real, rosa de vientos (Beaufort), energía solar,
+        series temporales, estadísticas mensuales, nubosidad y tendencias
+        para las estaciones 7GT-EEP y 7GT-UES.
+      </p>
+      <div class="card-meta">
+        <div class="card-meta-stations">
+          <div class="st-tag"><div class="st-dot" style="background:#00a8e0"></div> 7GT-EEP</div>
+          <div class="st-tag"><div class="st-dot" style="background:#ff7f0e"></div> 7GT-UES</div>
+        </div>
+        <div class="arrow">→</div>
+      </div>
+    </a>
+
+    <!-- 2. Dashboard Planta FV -->
+    <a class="card" href="dashboard_fv.html" style="border-color:rgba(74,222,128,.35);box-shadow:0 0 0 1px rgba(74,222,128,.15),0 8px 32px rgba(74,222,128,.10)">
+      <div class="card-top">
+        <div class="card-icon" style="background:rgba(74,222,128,.15);border-color:rgba(74,222,128,.30)">⚡</div>
+        <div class="card-badges">
+          <span class="badge" style="color:#4ade80;border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.10)">● Disponible</span>
+          <span class="badge" style="color:#4ade80;border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.10)">FV</span>
+        </div>
+      </div>
+      <h2>Dashboard Planta Fotovoltaica</h2>
+      <p>
+        Monitoreo de generación fotovoltaica de la planta EIE-UES: E_AC, H_poa,
+        PR_activo, PR_sistema, ahorro acumulado y series temporales 2023–2025.
+        3 inversores SMA SB 700U · 12 paneles Sharp NT-175UC · IEC 61724-1.
+      </p>
+      <div class="card-meta">
+        <div class="card-meta-stations">
+          <div class="st-tag"><div class="st-dot" style="background:#4ade80"></div> Planta FV · EIE-UES</div>
+        </div>
+        <div class="arrow">→</div>
+      </div>
+    </a>
+
+    <!-- 3. Correlación -->
+    <div class="card coming-soon">
+      <div class="card-top">
+        <div class="card-icon purple">🔗</div>
+        <div class="card-badges">
+          <span class="badge badge-soon">Próximamente</span>
+          <span class="badge badge-fase">Integración</span>
+        </div>
+      </div>
+      <h2>Correlación</h2>
+      <p>
+        Análisis de correlación cruzada entre variables meteorológicas y generación
+        fotovoltaica: Pearson r, R², dispersión irradiancia vs. potencia,
+        y comparación inter-estacional EEP ↔ UES ↔ Planta FV.
+      </p>
+      <div class="card-meta">
+        <div class="card-meta-stations">
+          <div class="st-tag"><div class="st-dot" style="background:#00a8e0"></div> EEP</div>
+          <div class="st-tag"><div class="st-dot" style="background:#ff7f0e"></div> UES</div>
+          <div class="st-tag"><div class="st-dot" style="background:#4ade80"></div> FV</div>
+        </div>
+        <div class="arrow">→</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span>Universidad de El Salvador · Facultad de Ingeniería y Arquitectura · ANN115 · 2026</span>
+    <span>Docente: PhD. Carlos Osmin Pocasangre</span>
+  </footer>
+
+</div>
+
+<script>
+  const btn = document.getElementById('theme-btn');
+  const html = document.documentElement;
+  let dark = true;
+  btn.addEventListener('click', () => {
+    dark = !dark;
+    html.setAttribute('data-theme', dark ? 'dark' : 'light');
+    btn.textContent = dark ? '🌙' : '☀️';
+  });
+</script>
+
+</body>
+</html>

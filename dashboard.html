@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌦 Dashboard Meteorológico — Estaciones EEP & UES</title>
+    <style>
+        /* ============================================================
+           1. VARIABLES DE TEMA — DARK / LIGHT
+           ============================================================ */
+        :root {
+            --bg: #dce8f4;
+            --blob-1: #ff6b9d; --blob-2: #3fa3e8; --blob-3: #ffc94a;
+            --blob-opacity: 0.52;
+            --glass-bg:   rgba(255,255,255,0.22);
+            --glass-border: rgba(255,255,255,0.52);
+            --glass-shadow: rgba(0,0,0,0.08);
+            --glass-hi:   rgba(255,255,255,0.82);
+            --glass-ca:   rgba(255,255,255,0.36);
+            --refl-s:     rgba(255,255,255,0.55);
+            --refl-e:     transparent;
+            --glare:      rgba(255,255,255,0.46);
+            --pill-bg:    rgba(255,255,255,0.80);
+            --pill-shadow: 0 4px 14px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05),
+                           inset 0 1px 1px rgba(255,255,255,0.92);
+            --icon:       rgba(0,0,0,0.48);
+            --icon-on:    rgba(0,0,0,0.92);
+            --divider:    rgba(0,0,0,0.12);
+            --text:       #1a2f4a;
+            --text-dim:   #5a7a9a;
+            --card:       rgba(255,255,255,0.26);
+            --card-b:     rgba(255,255,255,0.55);
+            --sel-bg:     rgba(255,255,255,0.65);
+            --code-bg:    rgba(0,0,0,0.06);
+            --accent-eep: #00a8e0;
+            --accent-ues: #ff7f0e;
+            --header-bg:  rgba(220,232,244,0.82);
+            --header-border: rgba(0,0,0,0.10);
+            --header-shadow: rgba(0,0,0,0.08);
+        }
+
+        [data-theme="dark"] {
+            /* Fondo navy oscuro estilo MSN Weather */
+            --bg: #0c1528;
+            --blob-1: #2e3f9e; --blob-2: #1a5cbf; --blob-3: #1a3d70;
+            --blob-opacity: 0.55;
+            --glass-bg:   rgba(255,255,255,0.05);
+            --glass-border: rgba(255,255,255,0.14);
+            --glass-shadow: rgba(0,0,0,0.75);
+            --glass-hi:   rgba(255,255,255,0.18);
+            --glass-ca:   rgba(255,255,255,0.03);
+            --refl-s:     rgba(255,255,255,0.07);
+            --refl-e:     transparent;
+            --glare:      rgba(255,255,255,0.10);
+            --pill-bg:    rgba(50,80,150,0.88);
+            --pill-shadow: 0 4px 14px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.35),
+                           inset 0 1px 1px rgba(255,255,255,0.16);
+            --icon:       rgba(255,255,255,0.45);
+            --icon-on:    #ffffff;
+            --divider:    rgba(255,255,255,0.12);
+            --text:       #e8f2ff;
+            --text-dim:   #8aabcc;
+            --card:       rgba(255,255,255,0.06);
+            --card-b:     rgba(255,255,255,0.13);
+            --sel-bg:     rgba(10,20,48,0.80);
+            --code-bg:    rgba(255,255,255,0.07);
+            --accent-eep: #38b2ff;
+            --accent-ues: #ffaa44;
+            --header-bg:  rgba(12,21,40,0.85);
+            --header-border: rgba(255,255,255,0.10);
+            --header-shadow: rgba(0,0,0,0.55);
+        }
+
+        /* ============================================================
+           2. RESET & BASE
+           ============================================================ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                         "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            transition: background 0.70s ease, color 0.40s ease;
+        }
+
+        /* ============================================================
+           3. FONDO — BLOBS ANIMADOS
+           ============================================================ */
+        .bg-mesh {
+            position: fixed; inset: 0; z-index: 0;
+            background: var(--bg);
+            overflow: hidden; pointer-events: none;
+            transition: background 0.70s ease;
+        }
+        .blob {
+            position: absolute; border-radius: 50%;
+            filter: blur(110px);
+            opacity: var(--blob-opacity);
+            animation: blobFloat 24s infinite alternate cubic-bezier(0.45,0.05,0.55,0.95);
+            will-change: transform;
+            transition: background 0.70s ease, opacity 0.70s ease;
+        }
+        .blob-1 { width:56vw; height:56vw; top:-18%; left:-18%; background:var(--blob-1); animation-delay:0s; }
+        .blob-2 { width:50vw; height:50vw; bottom:-18%; right:-18%; background:var(--blob-2); animation-delay:-8s; }
+        .blob-3 { width:42vw; height:42vw; top:30%; left:44%; background:var(--blob-3); animation-delay:-16s; }
+        @keyframes blobFloat {
+            0%   { transform: translate(0,0)    scale(1)    rotate(0deg);  }
+            33%  { transform: translate(5%,11%) scale(1.06) rotate(5deg);  }
+            66%  { transform: translate(-5%,5%) scale(0.94) rotate(-5deg); }
+            100% { transform: translate(0,-11%) scale(1.11) rotate(0deg);  }
+        }
+
+        /* ============================================================
+           4. ENCABEZADO FIJO — barra de ancho completo
+           ============================================================ */
+        .site-header {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+            height: 56px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 24px; gap: 16px;
+            background: var(--header-bg);
+            backdrop-filter: blur(55px) saturate(190%);
+            -webkit-backdrop-filter: blur(55px) saturate(190%);
+            border-bottom: 1px solid var(--header-border);
+            box-shadow: 0 2px 18px -4px var(--header-shadow);
+            transition: background 0.50s ease, border-color 0.50s ease,
+                        box-shadow 0.50s ease;
+        }
+        /* Línea de reflejo superior sutil */
+        .site-header::after {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: var(--refl-s);
+            pointer-events: none;
+        }
+        .site-logo {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 20px; font-weight: 700; letter-spacing: -0.4px;
+            color: var(--text); white-space: nowrap;
+            transition: color 0.40s;
+            flex-shrink: 0;
+        }
+        .logo-text { display: flex; flex-direction: column; gap: 1px; }
+        .logo-title { font-size: 16px; font-weight: 700; }
+        .logo-sub   { font-size: 9.5px; font-weight: 500; color: var(--text-dim);
+                      letter-spacing: 0.8px; text-transform: uppercase; }
+
+        /* ============================================================
+           5. NAV PRINCIPAL — plana dentro de la barra
+           ============================================================ */
+        .liquid-nav {
+            position: relative;
+            display: flex; align-items: center;
+            padding: 0; gap: 0;
+            /* Sin píldora: el header es ahora el contenedor visual */
+        }
+        /* Elemento glare desactivado (no aplica en barra plana) */
+        .glare-box  { display: none; }
+        .liquid-glare { display: none; }
+
+        .nav-items {
+            position: relative; display: flex; gap: 3px; z-index: 3;
+        }
+        .active-pill {
+            position: absolute; top: 0; left: 0; height: 36px;
+            background: var(--pill-bg); border-radius: 10px;
+            box-shadow: var(--pill-shadow);
+            transition: transform 0.48s cubic-bezier(0.34,1.2,0.64,1),
+                        width   0.48s cubic-bezier(0.34,1.2,0.64,1),
+                        background 0.50s ease, box-shadow 0.50s ease;
+            z-index: 1; pointer-events: none;
+        }
+        .nav-btn {
+            position: relative; background: transparent; border: none;
+            padding: 0 15px; height: 36px; border-radius: 10px;
+            font-family: inherit; font-size: 13.5px; font-weight: 600;
+            color: var(--icon); cursor: pointer; outline: none; z-index: 2;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+            transition: color 0.28s ease;
+        }
+        .nav-btn .btn-c {
+            display: flex; align-items: center; gap: 6px; pointer-events: none;
+            white-space: nowrap;
+            transition: transform 0.18s cubic-bezier(0.32,0.72,0,1);
+        }
+        .nav-btn:active .btn-c { transform: scale(0.90); }
+        .nav-btn.active       { color: var(--icon-on); }
+        .nav-div {
+            width: 1px; height: 22px; background: var(--divider);
+            margin: 0 6px; z-index: 3; transition: background 0.50s;
+            align-self: center;
+        }
+        .home-btn {
+            display: flex; align-items: center; gap: 5px;
+            padding: 0 12px; height: 32px; border-radius: 8px;
+            background: var(--glass-bg); border: 1px solid var(--header-border);
+            color: var(--text-dim); text-decoration: none;
+            font-family: inherit; font-size: 12.5px; font-weight: 600;
+            letter-spacing: .03em; white-space: nowrap; flex-shrink: 0;
+            transition: background .18s, color .18s;
+        }
+        .home-btn:hover { background: var(--pill-bg); color: var(--icon-on); }
+        .theme-btn {
+            position: relative; background: transparent; border: none;
+            width: 36px; height: 36px; border-radius: 8px;
+            color: var(--icon); cursor: pointer; outline: none; z-index: 3;
+            display: flex; align-items: center; justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+            transition: color 0.28s ease, background 0.20s ease;
+            flex-shrink: 0;
+        }
+        .theme-btn:hover { color: var(--icon-on); background: var(--glass-bg); }
+        .icon-wrap {
+            position: relative; width: 19px; height: 19px; pointer-events: none;
+            transition: transform 0.18s cubic-bezier(0.32,0.72,0,1);
+        }
+        .theme-btn:active .icon-wrap { transform: scale(0.78); }
+        .icon-wrap svg {
+            position: absolute; top: 0; left: 0; stroke-width: 2.2;
+            transition: transform 0.48s cubic-bezier(0.34,1.2,0.64,1),
+                        opacity  0.40s ease;
+        }
+        .ic-sun  { opacity:1; transform: rotate(0deg)  scale(1); }
+        .ic-moon { opacity:0; transform: rotate(-90deg) scale(0); }
+        [data-theme="dark"] .ic-sun  { opacity:0; transform: rotate(90deg) scale(0); }
+        [data-theme="dark"] .ic-moon { opacity:1; transform: rotate(0deg)  scale(1); }
+
+        /* ============================================================
+           6. LAYOUT PRINCIPAL
+           ============================================================ */
+        .main-content {
+            position: relative; z-index: 10;
+            padding-top: 68px; min-height: 100vh;
+        }
+        .station-panel         { display: none; }
+        .station-panel.active  { display: block; }
+
+        /* Cabecera de estación */
+        .station-header {
+            max-width: 1440px; margin: 0 auto;
+            padding: 22px 28px 16px;
+            display: flex; align-items: center; gap: 14px;
+        }
+        .station-emoji { font-size: 44px; line-height: 1; flex-shrink: 0; }
+        .station-info h1 {
+            font-size: 21px; font-weight: 700; letter-spacing: -0.3px;
+            color: var(--text);
+        }
+        .station-info p {
+            font-size: 11.5px; color: var(--text-dim);
+            font-weight: 500; margin-top: 3px; letter-spacing: 0.2px;
+        }
+        .station-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            flex-shrink: 0; box-shadow: 0 0 10px currentColor;
+            margin-left: 4px;
+        }
+
+        /* ============================================================
+           7. CUERPO DE ESTACIÓN — sidebar + contenido
+           ============================================================ */
+        .station-body {
+            max-width: 1440px; margin: 0 auto;
+            padding: 0 28px 40px;
+            display: flex; align-items: flex-start; gap: 16px;
+        }
+
+        /* ── Sidebar vertical ───────────────────────────────────────── */
+        .side-nav {
+            flex-shrink: 0;
+            width: 172px;
+            padding: 8px;
+            border-radius: 22px;
+            background: var(--card);
+            border: 1px solid var(--card-b);
+            backdrop-filter: blur(32px) saturate(145%);
+            -webkit-backdrop-filter: blur(32px) saturate(145%);
+            box-shadow: 0 10px 38px -8px var(--glass-shadow);
+            display: flex; flex-direction: column; gap: 2px;
+            position: sticky;
+            top: 72px;      /* queda fijo al hacer scroll */
+            transition: background 0.40s, border-color 0.40s;
+        }
+        /* Reflejo superior en el sidebar (igual que liquid-nav) */
+        .side-nav::before {
+            content: '';
+            position: absolute; top:1px; left:1px; right:1px; height:28px;
+            border-radius: 18px 18px 0 0;
+            background: linear-gradient(180deg, var(--refl-s) 0%, var(--refl-e) 100%);
+            pointer-events: none; z-index: 5;
+            transition: background 0.50s ease;
+        }
+        .side-pill {
+            position: absolute; left: 8px; right: 8px;
+            /* height y translateY asignados por JS */
+            background: var(--pill-bg);
+            border-radius: 14px;
+            box-shadow: var(--pill-shadow);
+            transition: transform 0.44s cubic-bezier(0.34,1.2,0.64,1),
+                        height  0.44s cubic-bezier(0.34,1.2,0.64,1),
+                        background 0.50s ease, box-shadow 0.50s ease;
+            z-index: 1; pointer-events: none;
+        }
+        .side-btn {
+            position: relative; background: transparent; border: none;
+            width: 100%; padding: 0 14px; height: 44px;
+            border-radius: 14px;
+            display: flex; align-items: center; gap: 10px;
+            font-family: inherit; font-size: 13px; font-weight: 600;
+            color: var(--icon); cursor: pointer; outline: none;
+            z-index: 2; text-align: left;
+            -webkit-tap-highlight-color: transparent;
+            transition: color 0.26s ease; white-space: nowrap;
+        }
+        .side-btn .btn-c {
+            display: flex; align-items: center; gap: 10px; pointer-events: none;
+            transition: transform 0.18s cubic-bezier(0.32,0.72,0,1);
+        }
+        .side-btn:active .btn-c { transform: scale(0.90); }
+        .side-btn.active         { color: var(--icon-on); }
+        .side-btn .side-icon     { font-size: 17px; line-height: 1; }
+
+        /* Separador dentro del sidebar */
+        .side-divider {
+            height: 1px; background: var(--divider);
+            margin: 4px 0;
+        }
+
+        /* ── Sidebar colapsado: solo el botón activo visible ────────── */
+        /* Todos los items tienen transición suave */
+        .side-btn, .side-divider {
+            max-height: 60px; overflow: hidden;
+            transition: max-height 0.36s ease,
+                        opacity    0.26s ease,
+                        margin     0.36s ease,
+                        background 0.50s;
+        }
+        /* Cuando sidebar-actual → ocultar no-activos */
+        .side-nav.sidebar-actual .side-btn:not(.active) {
+            max-height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .side-nav.sidebar-actual .side-divider {
+            max-height: 0;
+            opacity: 0;
+            margin: 0;
+        }
+
+        /* ── Área de contenido (derecha del sidebar) ─────────────────── */
+        .sub-panels {
+            flex: 1;
+            min-width: 0; /* evita overflow en flex */
+        }
+        .sub-panel        { display: none; }
+        .sub-panel.active { display: block; }
+
+        /* ============================================================
+           8. TARJETA GLASS GENÉRICA
+           ============================================================ */
+        .glass-card {
+            background: var(--card);
+            border: 1px solid var(--card-b);
+            border-radius: 22px;
+            backdrop-filter: blur(32px) saturate(145%);
+            -webkit-backdrop-filter: blur(32px) saturate(145%);
+            box-shadow: 0 10px 38px -8px var(--glass-shadow);
+            overflow: hidden;
+            transition: background 0.40s, border-color 0.40s;
+        }
+
+        /* ============================================================
+           9. PESTAÑA — TIEMPO ACTUAL (summary embed full width)
+           ============================================================ */
+        .embed-card-full {
+            display: flex; flex-direction: column;
+            width: 100%;
+        }
+        .embed-head {
+            display: flex; align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px 12px;
+            border-bottom: 1px solid var(--card-b);
+        }
+        .embed-head h3 {
+            font-size: 12px; font-weight: 600;
+            color: var(--text-dim); letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+        .live-badge {
+            display: flex; align-items: center; gap: 5px;
+            font-size: 11px; color: var(--text-dim);
+        }
+        .live-dot-anim {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #ff3b30;
+            animation: pulseDot 2s ease-in-out infinite;
+        }
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; transform: scale(1);   }
+            50%       { opacity: 0.55; transform: scale(1.4); }
+        }
+        .embed-body-full {
+            display: flex; justify-content: stretch;
+            padding: 0; overflow: hidden;
+            border-radius: 0 0 20px 20px;
+        }
+        .embed-body-full iframe {
+            border: none; display: block;
+            width: 111%;
+            zoom: 0.9;
+            transform-origin: top left;
+        }
+
+        /* ============================================================
+           10. PESTAÑA — ESTADÍSTICAS
+           ============================================================ */
+        .stats-controls {
+            display: flex; align-items: center; gap: 12px;
+            padding: 18px 22px 14px;
+            border-bottom: 1px solid var(--card-b);
+        }
+        .stats-controls label {
+            font-size: 13px; font-weight: 600;
+            color: var(--text-dim); white-space: nowrap;
+        }
+        .glass-select {
+            flex: 1; max-width: 380px;
+            padding: 8px 34px 8px 14px;
+            border-radius: 12px;
+            background: var(--sel-bg);
+            border: 1px solid var(--card-b);
+            color: var(--text);
+            font-family: inherit; font-size: 13px; font-weight: 500;
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            outline: none; cursor: pointer;
+            -webkit-appearance: none; appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a9cbd' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 12px center;
+            transition: background 0.30s, border-color 0.30s;
+        }
+        .glass-select:focus {
+            border-color: var(--accent-eep);
+            box-shadow: 0 0 0 3px rgba(0,168,224,0.16);
+        }
+        .panel-frame {
+            display: block; width: 100%; height: 630px;
+            border: none; border-radius: 0 0 22px 22px;
+        }
+
+        /* ============================================================
+           11. PESTAÑA — VIENTOS / SOL & LUNA
+           ============================================================ */
+        .full-frame {
+            display: block; width: 100%; height: 650px;
+            border: none; border-radius: 22px;
+        }
+
+        /* ============================================================
+           12. PLACEHOLDER (Correlación / pendientes)
+           ============================================================ */
+        .placeholder {
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            min-height: 420px;
+            gap: 18px; text-align: center; padding: 48px 32px;
+        }
+        .placeholder .ph-icon  { font-size: 62px; line-height: 1; }
+        .placeholder h2        { font-size: 22px; font-weight: 700; color: var(--text); }
+        .placeholder p         { font-size: 14px; color: var(--text-dim);
+                                  max-width: 500px; line-height: 1.65; }
+        .placeholder code      { background: var(--code-bg); padding: 2px 6px;
+                                  border-radius: 5px; font-size: 12.5px; }
+        .ph-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 16px; border-radius: 99px;
+            font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px;
+        }
+        .ph-badge.orange {
+            background: rgba(255,149,0,0.14);
+            border: 1px solid rgba(255,149,0,0.32);
+            color: #ff9500;
+        }
+
+        /* 
+        .corr-content {
+            max-width: 1440px; margin: 0 auto;
+            padding: 0 28px 40px;
+        }
+        .corr-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 18px; margin-top: 20px;
+        }
+        .corr-mini-card {
+            padding: 24px;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .corr-mini-card .cm-icon { font-size: 28px; }
+        .corr-mini-card h4 { font-size: 14px; font-weight: 700; color: var(--text); }
+        .corr-mini-card p  { font-size: 12.5px; color: var(--text-dim); line-height: 1.55; }
+ */
+        /* ============================================================
+           14. RESPONSIVE
+           ============================================================ */
+        @media (max-width: 900px) {
+            .site-header { padding: 0 12px; gap: 8px; }
+            .logo-sub { display: none; }
+            .nav-btn { padding: 0 10px; font-size: 12px; }
+            .main-content { padding-top: 68px; }
+            .station-header, .station-body, .corr-content { padding-left: 14px; padding-right: 14px; }
+            .station-body { flex-direction: column; }
+            .side-nav { width: 100%; flex-direction: row; flex-wrap: wrap;
+                        position: static; border-radius: 16px; }
+            .side-pill { display: none; }
+            .side-btn { width: auto; height: 38px; }
+            .panel-frame { height: 500px; }
+            .full-frame  { height: 540px; }
+            /* En mobile los embeds se apilan */
+            .actual-dual  { flex-wrap: wrap; }
+            .embed-card-sm { width: 100%; }
+            .embed-card-lg { min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Fondo animado ─────────────────────────────────────────────── -->
+    <div class="bg-mesh" aria-hidden="true">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <!-- Encabezado fijo ───────────────────────────────────────────── -->
+    <header class="site-header">
+        <a class="home-btn" href="index.html">← Inicio</a>
+        <div class="site-logo">
+            <span>🌦</span>
+            <div class="logo-text">
+                <span class="logo-title">Dashboard Meteorológico</span>
+                <span class="logo-sub">ANN · Métodos Numéricos · 2026</span>
+            </div>
+        </div>
+
+        <nav class="liquid-nav" id="main-nav">
+            <div class="glare-box"><div class="liquid-glare" id="main-glare"></div></div>
+            <div class="nav-items">
+                <div class="active-pill" id="main-pill"></div>
+                <button class="nav-btn active" data-panel="panel-eep">
+                    <div class="btn-c"><span>🏖</span><span>San Luis Talpa</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-ues">
+                    <div class="btn-c"><span>🏫</span><span>Univ. El Salvador</span></div>
+                </button>
+            <!--     <button class="nav-btn" data-panel="panel-corr">
+                    <div class="btn-c"><span>📈</span><span>Correlación</span></div> -->
+                </button>
+                <button class="nav-btn" data-panel="panel-energia">
+                    <div class="btn-c"><span>☀️</span><span>Energía Solar</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-trends">
+                    <div class="btn-c"><span>📊</span><span>Tendencias</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-stats">
+                    <div class="btn-c"><span>📋</span><span>Estadísticas</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-metodos">
+                    <div class="btn-c"><span>⚙️</span><span>Métodos</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-histbox">
+                    <div class="btn-c"><span>📊</span><span>Hist/Box</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-comp">
+                    <div class="btn-c"><span>📐</span><span>Comparación</span></div>
+                </button>
+                <button class="nav-btn" data-panel="panel-mensual">
+                    <div class="btn-c"><span>📅</span><span>Mensual</span></div>
+                </button>
+            </div>
+            <div class="nav-div"></div>
+            <button class="theme-btn" id="theme-btn" aria-label="Cambiar tema">
+                <div class="icon-wrap">
+                    <svg class="ic-sun" width="19" height="19" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"/>
+                        <line x1="12" y1="1"  x2="12" y2="3"/>
+                        <line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22"  y1="4.22"  x2="5.64"  y2="5.64"/>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                        <line x1="1"  y1="12" x2="3"  y2="12"/>
+                        <line x1="21" y1="12" x2="23" y2="12"/>
+                        <line x1="4.22"  y1="19.78" x2="5.64"  y2="18.36"/>
+                        <line x1="18.36" y1="5.64"  x2="19.78" y2="4.22"/>
+                    </svg>
+                    <svg class="ic-moon" width="19" height="19" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                </div>
+            </button>
+        </nav>
+    </header>
+
+    <!-- ================================================================
+         CONTENIDO PRINCIPAL
+         ================================================================ -->
+    <main class="main-content">
+
+        <!-- ===================== EEP ===================== -->
+        <section class="station-panel active" id="panel-eep">
+
+            <div class="station-header">
+                <div class="station-emoji">🏖</div>
+                <div class="station-info">
+                    <h1>Estación Experimental San Luis Talpa</h1>
+                    <p>📍 13.4739°N, 89.0960°W &nbsp;·&nbsp; Intervalo 5 min &nbsp;·&nbsp; Davis Vantage Pro2 &nbsp;·&nbsp; ID: 7GT-EEP</p>
+                </div>
+                <div class="station-dot" style="color:var(--accent-eep);background:var(--accent-eep);"></div>
+            </div>
+
+            <div class="station-body">
+
+                <!-- Sidebar vertical EEP — arranca colapsado porque Actual es la tab inicial -->
+                <nav class="side-nav sidebar-actual" id="side-nav-eep">
+                    <div class="side-pill" id="eep-side-pill"></div>
+                    <button class="side-btn active" data-subpanel="eep-actual">
+                        <div class="btn-c">
+                            <span class="side-icon">⚡</span><span>Actual</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-stats">
+                        <div class="btn-c">
+                            <span class="side-icon">🌡</span><span>Estadísticas</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-serie">
+                        <div class="btn-c">
+                            <span class="side-icon">📈</span><span>Serie</span>
+                        </div>
+                    </button>
+                    <div class="side-divider"></div>
+                    <button class="side-btn" data-subpanel="eep-vientos">
+                        <div class="btn-c">
+                            <span class="side-icon">🌹</span><span>Vientos</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-solluna">
+                        <div class="btn-c">
+                            <span class="side-icon">☀️</span><span>Sol &amp; Luna</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-lluvia">
+                        <div class="btn-c">
+                            <span class="side-icon">🌧</span><span>Lluvia</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-humedad">
+                        <div class="btn-c">
+                            <span class="side-icon">💧</span><span>Humedad</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-viento-msn">
+                        <div class="btn-c">
+                            <span class="side-icon">🌬️</span><span>Viento</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-lluvia-msn">
+                        <div class="btn-c">
+                            <span class="side-icon">🌦️</span><span>Precipit.</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-nubosidad">
+                        <div class="btn-c">
+                            <span class="side-icon">☁️</span><span>Nubosidad</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="eep-energia">
+                        <div class="btn-c">
+                            <span class="side-icon">☀️</span><span>Energía Solar</span>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Contenido EEP -->
+                <div class="sub-panels">
+
+                    <!-- ⚡ Actual — summary embed -->
+                    <div class="sub-panel active" id="eep-actual">
+                        <div class="glass-card embed-card-full">
+                            <div class="embed-head">
+                                <h3>📊 Condiciones actuales — 7GT-EEP</h3>
+                                <div class="live-badge">
+                                    <div class="live-dot-anim"></div> En vivo
+                                </div>
+                            </div>
+                            <div class="embed-body-full">
+                                <iframe
+                                    data-src="https://www.weatherlink.com/embeddablePage/show/188a2e24563546e48266bdb55f698efe/summary"
+                                    src="about:blank"
+                                    height="1500"
+                                    title="WeatherLink EEP — summary">
+                                </iframe>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 🌡 Estadísticas -->
+                    <div class="sub-panel" id="eep-stats">
+                        <div class="glass-card">
+                            <div class="stats-controls">
+                                <label for="eep-var-sel">📊 Variable:</label>
+                                <select id="eep-var-sel" class="glass-select">
+                                    <option value="graficos/panel_EEP_Temp.html">🌡 Temperatura exterior</option>
+                                    <option value="graficos/panel_EEP_High_Temp.html">🌡 Temperatura máxima</option>
+                                    <option value="graficos/panel_EEP_Low_Temp.html">🌡 Temperatura mínima</option>
+                                    <option value="graficos/panel_EEP_Hum.html">💧 Humedad relativa</option>
+                                    <option value="graficos/panel_EEP_Dew_Point.html">💧 Punto de rocío</option>
+                                    <option value="graficos/panel_EEP_Heat_Index.html">🥵 Índice de calor</option>
+                                    <option value="graficos/panel_EEP_Barometer.html">📊 Presión atmosférica</option>
+                                    <option value="graficos/panel_EEP_Avg_Wind_Speed.html">💨 Velocidad del viento</option>
+                                    <option value="graficos/panel_EEP_Rain.html">🌧 Lluvia acumulada</option>
+                                    <option value="graficos/panel_EEP_Solar_Rad.html">☀️ Energía solar diaria</option>
+                                    <option value="graficos/panel_EEP_ET.html">🌱 Evapotranspiración (ET)</option>
+                                </select>
+                            </div>
+                            <iframe id="eep-stats-frame" class="panel-frame"
+                                    src="about:blank" data-loaded="0"
+                                    title="Panel estadístico EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌹 Vientos -->
+                    <div class="sub-panel" id="eep-vientos">
+                        <div class="glass-card">
+                            <iframe class="full-frame"
+                                    data-src="graficos/rosa_vientos_EEP.html"
+                                    src="about:blank"
+                                    title="Rosa de vientos — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 📈 Serie temporal con panning -->
+                    <div class="sub-panel" id="eep-serie">
+                        <div class="glass-card">
+                            <div class="stats-controls">
+                                <label for="eep-serie-sel">📈 Variable:</label>
+                                <select id="eep-serie-sel" class="glass-select">
+                                    <option value="graficos/serie_temp_EEP.html">🌡 Temperatura</option>
+                                    <option value="graficos/serie_hum_EEP.html">💧 Humedad relativa</option>
+                                    <option value="graficos/serie_dew_point_EEP.html">💧 Punto de rocío</option>
+                                    <option value="graficos/serie_heat_index_EEP.html">🥵 Índice de calor</option>
+                                    <option value="graficos/serie_barometer_EEP.html">📊 Presión atmosférica</option>
+                                    <option value="graficos/serie_avg_wind_speed_EEP.html">💨 Velocidad del viento</option>
+                                    <option value="graficos/serie_rain_EEP.html">🌧 Lluvia acumulada</option>
+                                    <option value="graficos/serie_solar_rad_EEP.html">☀️ Radiación solar</option>
+                                    <option value="graficos/serie_et_EEP.html">🌱 Evapotranspiración (ET)</option>
+                                </select>
+                            </div>
+                            <iframe id="eep-serie-frame" class="panel-frame"
+                                    src="about:blank" data-loaded="0"
+                                    title="Serie temporal — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- ☀️ Sol & Luna -->
+                    <div class="sub-panel" id="eep-solluna">
+                        <div class="glass-card">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_sol_luna.html"
+                                    src="about:blank"
+                                    title="Sol y Luna — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌧 Lluvia acumulada -->
+                    <div class="sub-panel" id="eep-lluvia">
+                        <div class="glass-card">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_EEP_Rain.html"
+                                    src="about:blank"
+                                    title="Lluvia acumulada — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 💧 Humedad MSN style -->
+                    <div class="sub-panel" id="eep-humedad">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_humedad_msn_EEP.html"
+                                    src="about:blank"
+                                    title="Humedad & Punto de Rocío — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌬️ Viento MSN style -->
+                    <div class="sub-panel" id="eep-viento-msn">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_viento_msn_EEP.html"
+                                    src="about:blank"
+                                    title="Viento — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌦️ Lluvia MSN style -->
+                    <div class="sub-panel" id="eep-lluvia-msn">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_lluvia_msn_EEP.html"
+                                    src="about:blank"
+                                    title="Precipitación — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- ☁️ Nubosidad MSN style -->
+                    <div class="sub-panel" id="eep-nubosidad">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_nubosidad_msn_EEP.html"
+                                    src="about:blank"
+                                    title="Nubosidad — EEP"></iframe>
+                        </div>
+                    </div>
+
+                    <div class="sub-panel" id="eep-energia">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_energia_solar_EEP.html"
+                                    src="about:blank"
+                                    title="Energía Solar — EEP"></iframe>
+                        </div>
+                    </div>
+
+                </div><!-- /sub-panels EEP -->
+            </div><!-- /station-body EEP -->
+        </section>
+
+        <!-- ===================== UES ===================== -->
+        <section class="station-panel" id="panel-ues">
+
+            <div class="station-header">
+                <div class="station-emoji">🏫</div>
+                <div class="station-info">
+                    <h1>Universidad de El Salvador</h1>
+                    <p>📍 13.7179°N, 89.2018°W &nbsp;·&nbsp; Intervalo 5 min &nbsp;·&nbsp; Davis Vantage Pro2 &nbsp;·&nbsp; ID: 7GT-UES</p>
+                </div>
+                <div class="station-dot" style="color:var(--accent-ues);background:var(--accent-ues);"></div>
+            </div>
+
+            <div class="station-body">
+
+                <!-- Sidebar vertical UES — arranca colapsado porque Actual es la tab inicial -->
+                <nav class="side-nav sidebar-actual" id="side-nav-ues">
+                    <div class="side-pill" id="ues-side-pill"></div>
+                    <button class="side-btn active" data-subpanel="ues-actual">
+                        <div class="btn-c">
+                            <span class="side-icon">⚡</span><span>Actual</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-stats">
+                        <div class="btn-c">
+                            <span class="side-icon">🌡</span><span>Estadísticas</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-serie">
+                        <div class="btn-c">
+                            <span class="side-icon">📈</span><span>Serie</span>
+                        </div>
+                    </button>
+                    <div class="side-divider"></div>
+                    <button class="side-btn" data-subpanel="ues-vientos">
+                        <div class="btn-c">
+                            <span class="side-icon">🌹</span><span>Vientos</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-solluna">
+                        <div class="btn-c">
+                            <span class="side-icon">☀️</span><span>Sol &amp; Luna</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-lluvia">
+                        <div class="btn-c">
+                            <span class="side-icon">🌧</span><span>Lluvia</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-humedad">
+                        <div class="btn-c">
+                            <span class="side-icon">💧</span><span>Humedad</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-viento-msn">
+                        <div class="btn-c">
+                            <span class="side-icon">🌬️</span><span>Viento</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-lluvia-msn">
+                        <div class="btn-c">
+                            <span class="side-icon">🌦️</span><span>Precipit.</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-nubosidad">
+                        <div class="btn-c">
+                            <span class="side-icon">☁️</span><span>Nubosidad</span>
+                        </div>
+                    </button>
+                    <button class="side-btn" data-subpanel="ues-energia">
+                        <div class="btn-c">
+                            <span class="side-icon">☀️</span><span>Energía Solar</span>
+                        </div>
+                    </button>
+                </nav>
+
+                <!-- Contenido UES -->
+                <div class="sub-panels">
+
+                    <!-- ⚡ Actual — summary embed -->
+                    <div class="sub-panel active" id="ues-actual">
+                        <div class="glass-card embed-card-full">
+                            <div class="embed-head">
+                                <h3>📊 Condiciones actuales — 7GT-UES</h3>
+                                <div class="live-badge">
+                                    <div class="live-dot-anim"></div> En vivo
+                                </div>
+                            </div>
+                            <div class="embed-body-full">
+                                <iframe
+                                    data-src="https://www.weatherlink.com/embeddablePage/show/ac0d1085c1c442a5be6ae42115815e67/summary"
+                                    src="about:blank"
+                                    height="1500"
+                                    title="WeatherLink UES — summary">
+                                </iframe>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 🌡 Estadísticas -->
+                    <div class="sub-panel" id="ues-stats">
+                        <div class="glass-card">
+                            <div class="stats-controls">
+                                <label for="ues-var-sel">📊 Variable:</label>
+                                <select id="ues-var-sel" class="glass-select">
+                                    <option value="graficos/panel_UES_Temp.html">🌡 Temperatura exterior</option>
+                                    <option value="graficos/panel_UES_High_Temp.html">🌡 Temperatura máxima</option>
+                                    <option value="graficos/panel_UES_Low_Temp.html">🌡 Temperatura mínima</option>
+                                    <option value="graficos/panel_UES_Hum.html">💧 Humedad relativa</option>
+                                    <option value="graficos/panel_UES_Dew_Point.html">💧 Punto de rocío</option>
+                                    <option value="graficos/panel_UES_Heat_Index.html">🥵 Índice de calor</option>
+                                    <option value="graficos/panel_UES_Barometer.html">📊 Presión atmosférica</option>
+                                    <option value="graficos/panel_UES_Avg_Wind_Speed.html">💨 Velocidad del viento</option>
+                                    <option value="graficos/panel_UES_Rain.html">🌧 Lluvia acumulada</option>
+                                    <option value="graficos/panel_UES_Solar_Rad.html">☀️ Energía solar diaria</option>
+                                    <option value="graficos/panel_UES_ET.html">🌱 Evapotranspiración (ET)</option>
+                                </select>
+                            </div>
+                            <iframe id="ues-stats-frame" class="panel-frame"
+                                    src="about:blank" data-loaded="0"
+                                    title="Panel estadístico UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌹 Vientos -->
+                    <div class="sub-panel" id="ues-vientos">
+                        <div class="glass-card">
+                            <iframe class="full-frame"
+                                    data-src="graficos/rosa_vientos_UES.html"
+                                    src="about:blank"
+                                    title="Rosa de vientos — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 📈 Serie temporal con panning -->
+                    <div class="sub-panel" id="ues-serie">
+                        <div class="glass-card">
+                            <div class="stats-controls">
+                                <label for="ues-serie-sel">📈 Variable:</label>
+                                <select id="ues-serie-sel" class="glass-select">
+                                    <option value="graficos/serie_temp_UES.html">🌡 Temperatura</option>
+                                    <option value="graficos/serie_hum_UES.html">💧 Humedad relativa</option>
+                                    <option value="graficos/serie_dew_point_UES.html">💧 Punto de rocío</option>
+                                    <option value="graficos/serie_heat_index_UES.html">🥵 Índice de calor</option>
+                                    <option value="graficos/serie_barometer_UES.html">📊 Presión atmosférica</option>
+                                    <option value="graficos/serie_avg_wind_speed_UES.html">💨 Velocidad del viento</option>
+                                    <option value="graficos/serie_rain_UES.html">🌧 Lluvia acumulada</option>
+                                    <option value="graficos/serie_solar_rad_UES.html">☀️ Radiación solar</option>
+                                    <option value="graficos/serie_et_UES.html">🌱 Evapotranspiración (ET)</option>
+                                </select>
+                            </div>
+                            <iframe id="ues-serie-frame" class="panel-frame"
+                                    src="about:blank" data-loaded="0"
+                                    title="Serie temporal — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- ☀️ Sol & Luna UES -->
+                    <div class="sub-panel" id="ues-solluna">
+                        <div class="glass-card">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_sol_luna_UES.html"
+                                    src="about:blank"
+                                    title="Sol y Luna — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌧 Lluvia acumulada -->
+                    <div class="sub-panel" id="ues-lluvia">
+                        <div class="glass-card">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_UES_Rain.html"
+                                    src="about:blank"
+                                    title="Lluvia acumulada — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 💧 Humedad MSN style -->
+                    <div class="sub-panel" id="ues-humedad">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_humedad_msn_UES.html"
+                                    src="about:blank"
+                                    title="Humedad & Punto de Rocío — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌬️ Viento MSN style -->
+                    <div class="sub-panel" id="ues-viento-msn">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_viento_msn_UES.html"
+                                    src="about:blank"
+                                    title="Viento — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- 🌦️ Lluvia MSN style -->
+                    <div class="sub-panel" id="ues-lluvia-msn">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_lluvia_msn_UES.html"
+                                    src="about:blank"
+                                    title="Precipitación — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <!-- ☁️ Nubosidad MSN style -->
+                    <div class="sub-panel" id="ues-nubosidad">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_nubosidad_msn_UES.html"
+                                    src="about:blank"
+                                    title="Nubosidad — UES"></iframe>
+                        </div>
+                    </div>
+
+                    <div class="sub-panel" id="ues-energia">
+                        <div class="glass-card" style="padding:0;overflow:hidden;">
+                            <iframe class="full-frame"
+                                    data-src="graficos/panel_energia_solar_UES.html"
+                                    src="about:blank"
+                                    title="Energía Solar — UES"></iframe>
+                        </div>
+                    </div>
+
+                </div><!-- /sub-panels UES -->
+            </div><!-- /station-body UES -->
+        </section>
+
+     <!-- 
+        <section class="station-panel" id="panel-corr">
+
+            <div class="station-header">
+                <div class="station-emoji">📈</div>
+                <div class="station-info">
+                    <h1>Correlación EEP ↔ UES</h1>
+                    <p>Análisis comparativo estadístico entre ambas estaciones meteorológicas &nbsp;·&nbsp; Fase IV</p>
+                </div>
+            </div>
+
+            <div class="corr-content">
+                <div class="glass-card">
+                    <div class="placeholder">
+                        <div class="ph-icon">📊</div>
+                        <h2>Fase IV — En desarrollo</h2>
+                        <p>
+                            Los gráficos de correlación Pearson entre EEP y UES se generarán
+                            en la Fase IV del proyecto. Incluirán matrices de correlación,
+                            diagramas de dispersión por variable y análisis de covarianza
+                            para las 11 variables climáticas registradas.
+                        </p>
+                        <span class="ph-badge orange">🔄 Pendiente — Fase IV</span>
+                    </div>
+                </div>
+
+                <div class="corr-grid">
+                    <div class="glass-card corr-mini-card">
+                        <div class="cm-icon">🔢</div>
+                        <h4>Matriz de correlación</h4>
+                        <p>Heatmap Plotly con coeficientes Pearson r para todas las variables entre EEP y UES. Rango −1 a +1 con escala divergente.</p>
+                    </div>
+                    <div class="glass-card corr-mini-card">
+                        <div class="cm-icon">🔵</div>
+                        <h4>Diagramas de dispersión</h4>
+                        <p>Scatter EEP vs UES por variable con línea de regresión, ecuación y R². Selector de variable con menú desplegable.</p>
+                    </div>
+                    <div class="glass-card corr-mini-card">
+                        <div class="cm-icon">📅</div>
+                        <h4>Correlación mensual</h4>
+                        <p>Evolución temporal del coeficiente r mes a mes. Identifica sincronía estacional entre estaciones.</p>
+                    </div>
+                    <div class="glass-card corr-mini-card">
+                        <div class="cm-icon">🌡</div>
+                        <h4>Diferencias EEP − UES</h4>
+                        <p>Serie temporal de la diferencia entre estaciones. Cuantifica el gradiente urbano-rural en temperatura, humedad y presión.</p>
+                    </div>
+                </div>
+            </div>
+        </section> -->
+        <!-- ── PANEL TENDENCIAS ── -->
+        <section class="station-panel" id="panel-trends">
+
+            <div class="station-header">
+                <div class="station-emoji">📊</div>
+                <div class="station-info">
+                    <h1>Tendencias Climáticas</h1>
+                    <p>Vista anual de temperatura, precipitación, humedad y viento · Estilo MSN Weather Trends</p>
+                </div>
+            </div>
+
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_trends_msn.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Tendencias climáticas — EEP &amp; UES"></iframe>
+            </div>
+
+        </section>
+
+        <section class="station-panel" id="panel-stats">
+
+            <div class="station-header">
+                <div class="station-emoji">📋</div>
+                <div class="station-info">
+                    <h1>Estadística Descriptiva</h1>
+                    <p>Percentiles, octiles, deciles y correlación de Pearson EEP vs UES · Fase IV</p>
+                </div>
+            </div>
+
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_estadisticas.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Estadística descriptiva — EEP &amp; UES"></iframe>
+            </div>
+
+        </section>
+
+        <section class="station-panel" id="panel-metodos">
+
+            <div class="station-header">
+                <div class="station-emoji">⚙️</div>
+                <div class="station-info">
+                    <h1>Métodos Numéricos</h1>
+                    <p>Convergencia iterativa de √(σ²) — Babilónico y Newton-Raphson · Fase IV</p>
+                </div>
+            </div>
+
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_metodos_numericos.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Métodos Numéricos — Convergencia Babilónico &amp; Newton-Raphson"></iframe>
+            </div>
+
+        </section>
+
+        <section class="station-panel" id="panel-histbox">
+
+            <div class="station-header">
+                <div class="station-emoji">📊</div>
+                <div class="station-info">
+                    <h1>Histogramas &amp; Boxplots</h1>
+                    <p>Distribución de frecuencias (Sturges + KDE Silverman) · Variabilidad mensual (Tukey 1.5×IQR) · Fase IV</p>
+                </div>
+            </div>
+
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_histogramas_boxplots.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Histogramas y Boxplots — Sturges, KDE Silverman, Tukey"></iframe>
+            </div>
+
+        </section>
+
+        <section class="station-panel" id="panel-energia">
+            <div class="station-header">
+                <div class="station-emoji">☀️</div>
+                <div class="station-info">
+                    <h1>Energía Solar</h1>
+                    <p>Irradiancia (W/m²) · Energía diaria acumulada (Wh/m²/día) · Distribución mensual — 7GT-EEP &amp; 7GT-UES</p>
+                </div>
+            </div>
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_energia_solar.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Energía Solar — Curva diaria, energía acumulada, boxplot mensual"></iframe>
+            </div>
+        </section>
+
+        <section class="station-panel" id="panel-comp">
+            <div class="station-header">
+                <div class="station-emoji">📐</div>
+                <div class="station-info">
+                    <h1>Comparación Inter-estacional</h1>
+                    <p>MAE · MSE · RMSE (Método Babilónico) · MAPE · Covarianza · Pearson r · R² — 7GT-EEP vs 7GT-UES · Fase IV</p>
+                </div>
+            </div>
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_comparacion.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Comparación inter-estacional — MAE, MSE, RMSE, MAPE, r, R²"></iframe>
+            </div>
+        </section>
+
+        <section class="station-panel" id="panel-mensual">
+            <div class="station-header">
+                <div class="station-emoji">📅</div>
+                <div class="station-info">
+                    <h1>Estadísticas Mensuales</h1>
+                    <p>Media mensual ±1σ · Envolvente P10/P90 · Líneas Max/Min · 7GT-EEP &amp; 7GT-UES · Fase IV</p>
+                </div>
+            </div>
+            <div class="embed-body-full" style="padding:0;height:calc(100vh - 90px);overflow:hidden">
+                <iframe
+                    data-src="graficos/panel_estadisticas_mensuales.html"
+                    style="width:100%;height:100%;border:none;display:block"
+                    title="Estadísticas mensuales — Media, σ, P10, P90, Max, Min"></iframe>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================================================================
+         JAVASCRIPT — Mínimo necesario
+         ================================================================ -->
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        /* ── Nav principal ──────────────────────────────────────────── */
+        const mainNav = document.getElementById('main-nav');
+
+        /* ── Pill horizontal (nav principal) ────────────────────────── */
+        function initPillH(navEl, btnSel, pillId) {
+            const pill = document.getElementById(pillId);
+            if (!pill) return;
+            const btns = navEl.querySelectorAll(btnSel);
+
+            function move(btn, animate) {
+                if (!animate) {
+                    pill.style.transition = 'none';
+                    pill.style.width     = btn.offsetWidth + 'px';
+                    pill.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+                    void pill.offsetWidth;
+                    pill.style.transition = '';
+                } else {
+                    pill.style.width     = btn.offsetWidth + 'px';
+                    pill.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
+                }
+            }
+            const first = navEl.querySelector(btnSel + '.active');
+            if (first) setTimeout(() => move(first, false), 55);
+            btns.forEach(b => b.addEventListener('click', () => move(b, true)));
+            window.addEventListener('resize', () => {
+                const a = navEl.querySelector(btnSel + '.active');
+                if (a) move(a, false);
+            });
+        }
+
+        /* ── Pill VERTICAL (sidebar) ────────────────────────────────── */
+        function initPillV(navEl, pillId) {
+            const pill = document.getElementById(pillId);
+            if (!pill) return;
+            const btns = navEl.querySelectorAll('.side-btn');
+
+            function move(btn, animate) {
+                if (!btn) return;
+                if (!animate) {
+                    pill.style.transition = 'none';
+                    pill.style.height    = btn.offsetHeight + 'px';
+                    pill.style.transform = 'translateY(' + btn.offsetTop + 'px)';
+                    void pill.offsetWidth;
+                    pill.style.transition = '';
+                } else {
+                    pill.style.height    = btn.offsetHeight + 'px';
+                    pill.style.transform = 'translateY(' + btn.offsetTop + 'px)';
+                }
+            }
+            const first = navEl.querySelector('.side-btn.active');
+            if (first) setTimeout(() => move(first, false), 55);
+            btns.forEach(b => b.addEventListener('click', () => move(b, true)));
+            window.addEventListener('resize', () => {
+                const a = navEl.querySelector('.side-btn.active');
+                if (a) move(a, false);
+            });
+        }
+
+        initPillH(mainNav, '.nav-btn', 'main-pill');
+
+        /* ── Toggle tema ────────────────────────────────────────────── */
+        document.getElementById('theme-btn').addEventListener('click', () => {
+            const html  = document.documentElement;
+            const isDark = html.getAttribute('data-theme') === 'dark';
+            html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            setTimeout(() => {
+                const a = mainNav.querySelector('.nav-btn.active');
+                if (a) {
+                    const p = document.getElementById('main-pill');
+                    p.style.transition = 'none';
+                    p.style.width = a.offsetWidth + 'px';
+                    p.style.transform = 'translateX(' + a.offsetLeft + 'px)';
+                    void p.offsetWidth; p.style.transition = '';
+                }
+            }, 100);
+        });
+
+        /* ── Lazy-load de iframes con data-src ──────────────────────── */
+        function loadLazy(container) {
+            container.querySelectorAll('iframe[data-src]').forEach(f => {
+                f.src = f.dataset.src;
+                delete f.dataset.src;
+            });
+        }
+
+        function maybeLoadStats(subPanel) {
+            const sel = subPanel.querySelector('.glass-select');
+            const frm = subPanel.querySelector('.panel-frame');
+            if (sel && frm && frm.getAttribute('data-loaded') === '0') {
+                frm.src = sel.value;
+                frm.setAttribute('data-loaded', '1');
+            }
+        }
+
+        /* ── Tabs principales ───────────────────────────────────────── */
+        const mainBtns   = document.querySelectorAll('.nav-btn[data-panel]');
+        const mainPanels = document.querySelectorAll('.station-panel');
+
+        mainBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                mainBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                mainPanels.forEach(p => p.classList.remove('active'));
+                const panel = document.getElementById(btn.dataset.panel);
+                if (!panel) return;
+                panel.classList.add('active');
+                const firstSub = panel.querySelector('.sub-panel.active');
+                if (firstSub) { loadLazy(firstSub); maybeLoadStats(firstSub); }
+                else { loadLazy(panel); }
+            });
+        });
+
+        /* ── Sub-nav lateral por estación ───────────────────────────── */
+        function initSideNav(stationId) {
+            const panel    = document.getElementById(stationId);
+            if (!panel) return;
+            const sideNav  = panel.querySelector('.side-nav');
+            const sideBtns = panel.querySelectorAll('.side-btn');
+            const pillId   = stationId.replace('panel-', '') + '-side-pill';
+
+            /* ID de la sub-pestaña "Actual" para esta estación */
+            const actualId = stationId.replace('panel-', '') + '-actual';
+
+            initPillV(sideNav, pillId);
+
+            sideBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const isActualBtn  = btn.dataset.subpanel === actualId;
+                    const wasActive    = btn.classList.contains('active');
+
+                    sideBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    /* ── Lógica de colapso del sidebar ──────────────────
+                       • Si se hace clic en "Actual" y ya estaba activa
+                         → toggle: expandir o colapsar
+                       • Si se hace clic en "Actual" y NO estaba activa
+                         → colapsar (ir a Actual + ocultar otras opciones)
+                       • Si se hace clic en cualquier otra pestaña
+                         → expandir (mostrar todas las opciones)
+                    ────────────────────────────────────────────────── */
+                    if (isActualBtn) {
+                        if (wasActive) {
+                            /* Toggle: click en Actual mientras Actual está activa */
+                            sideNav.classList.toggle('sidebar-actual');
+                        } else {
+                            /* Navegar a Actual desde otra sección → colapsar */
+                            sideNav.classList.add('sidebar-actual');
+                        }
+                    } else {
+                        /* Navegar a Estadísticas / Vientos / Sol & Luna → expandir */
+                        sideNav.classList.remove('sidebar-actual');
+                    }
+
+                    panel.querySelectorAll('.sub-panel').forEach(p => p.classList.remove('active'));
+                    const target = document.getElementById(btn.dataset.subpanel);
+                    if (!target) return;
+                    target.classList.add('active');
+                    loadLazy(target);
+                    maybeLoadStats(target);
+                });
+            });
+        }
+
+        initSideNav('panel-eep');
+        initSideNav('panel-ues');
+
+        /* ── Variable selector (Estadísticas) ──────────────────────── */
+        function initVarSel(selId, frameId) {
+            const sel = document.getElementById(selId);
+            const frm = document.getElementById(frameId);
+            if (!sel || !frm) return;
+            sel.addEventListener('change', () => {
+                frm.src = sel.value;
+                frm.setAttribute('data-loaded', '1');
+            });
+        }
+        initVarSel('eep-var-sel',   'eep-stats-frame');
+        initVarSel('ues-var-sel',   'ues-stats-frame');
+        initVarSel('eep-serie-sel', 'eep-serie-frame');
+        initVarSel('ues-serie-sel', 'ues-serie-frame');
+
+        /* ── Carga inicial (EEP → Actual visible desde el inicio) ───── */
+        const firstVisible = document.querySelector('.station-panel.active .sub-panel.active');
+        if (firstVisible) { loadLazy(firstVisible); maybeLoadStats(firstVisible); }
+
+    });
+    </script>
+
+</body>
+</html>

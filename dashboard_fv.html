@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Planta FV · EIE-UES</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.min.js"></script>
+  <style>
+    /* ── Reset & variables ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #060d1f;
+      --surface:  rgba(255,255,255,.05);
+      --border:   rgba(255,255,255,.10);
+      --text:     #e8f2ff;
+      --muted:    #6b8db5;
+      --card-h:   rgba(255,255,255,.08);
+      --radius:   16px;
+      --fv:       #4ade80;
+      --fv-dim:   rgba(74,222,128,.15);
+      --fv-bord:  rgba(74,222,128,.30);
+      --solar:    #F4A900;
+      --inv1:     #60a5fa;
+      --inv3:     #4ade80;
+      --inv2:     #f87171;
+      --pr-col:   #c084fc;
+    }
+    [data-theme="light"] {
+      --bg:      #e8f0fa;
+      --surface: rgba(255,255,255,.72);
+      --border:  rgba(0,0,80,.10);
+      --text:    #0d1b2e;
+      --muted:   #4a6a90;
+      --card-h:  rgba(255,255,255,.92);
+    }
+
+    html {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: .9rem;
+    }
+    body { min-height: 100vh; overflow-x: hidden; }
+
+    /* Compensar el sticky header al hacer scroll por ancla */
+    [id^="sec-"] { scroll-margin-top: 130px; }
+
+    /* ── Animated blobs ────────────────────────────────────────────────── */
+    .bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .14;
+            animation: drift 22s ease-in-out infinite alternate; }
+    .blob-1 { width:560px;height:560px;background:#4ade80;top:-140px;left:-100px;animation-duration:24s; }
+    .blob-2 { width:460px;height:460px;background:#F4A900;bottom:-80px;right:-60px;animation-duration:19s;animation-delay:-7s; }
+    .blob-3 { width:320px;height:320px;background:#6c63ff;top:45%;left:50%;animation-duration:28s;animation-delay:-14s; }
+    @keyframes drift { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(40px,30px) scale(1.08)} }
+
+    /* ── Layout ────────────────────────────────────────────────────────── */
+    .page { position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;padding:0 20px 48px;padding-top:116px; }
+
+    /* ── Sticky header ─────────────────────────────────────────────────── */
+    .sticky-header {
+      position:fixed;top:0;left:0;right:0;z-index:200;
+      padding:0 20px;
+      background:rgba(6,13,31,.85);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+      border-bottom:1px solid var(--border);
+    }
+    [data-theme="light"] .sticky-header { background:rgba(232,240,250,.88); }
+
+    /* ── Top bar ───────────────────────────────────────────────────────── */
+    .topbar {
+      display:flex;align-items:center;gap:12px;padding:10px 0 8px;
+      flex-wrap:wrap;
+    }
+    .home-btn {
+      display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+      background:var(--surface);border:1px solid var(--border);color:var(--muted);
+      text-decoration:none;font-size:.75rem;font-weight:600;letter-spacing:.04em;
+      backdrop-filter:blur(8px);transition:background .15s,color .15s;
+    }
+    .home-btn:hover { background:var(--card-h);color:var(--text); }
+    .topbar-title {
+      display:flex;align-items:center;gap:10px;flex:1;
+    }
+    .fv-badge {
+      width:36px;height:36px;border-radius:10px;background:var(--fv-dim);border:1px solid var(--fv-bord);
+      display:flex;align-items:center;justify-content:center;font-size:18px;
+    }
+    .topbar-title h1 { font-size:1rem;font-weight:700; }
+    .topbar-title p  { font-size:.72rem;color:var(--muted);margin-top:1px; }
+    .topbar-right { display:flex;align-items:center;gap:8px; }
+    .norma-chip {
+      font-size:.65rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+      padding:3px 9px;border-radius:999px;border:1px solid rgba(74,222,128,.35);
+      color:var(--fv);background:var(--fv-dim);
+    }
+    .theme-btn {
+      width:34px;height:34px;border-radius:50%;background:var(--surface);border:1px solid var(--border);
+      color:var(--text);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+      backdrop-filter:blur(8px);transition:background .2s;
+    }
+    .theme-btn:hover { background:var(--card-h); }
+
+    /* ── Section nav ───────────────────────────────────────────────────── */
+    .sec-nav {
+      display:flex;gap:6px;flex-wrap:wrap;padding:6px 0 10px;margin-bottom:0;
+    }
+    .sec-btn {
+      padding:6px 14px;border-radius:999px;font-size:.76rem;font-weight:600;
+      background:var(--surface);border:1px solid var(--border);color:var(--muted);
+      cursor:pointer;transition:background .15s,border-color .15s,color .15s;
+      backdrop-filter:blur(8px);
+    }
+    .sec-btn:hover { background:var(--card-h);color:var(--text); }
+    .sec-btn.active { background:var(--fv-dim);border-color:var(--fv-bord);color:var(--fv); }
+
+    /* ── Tab toggle (Real / Interpolado) ───────────────────────────────── */
+    .tab-row { display:flex;gap:8px;align-items:center;margin-bottom:20px;flex-wrap:wrap; }
+    .tab-btn {
+      padding:5px 14px;border-radius:8px;font-size:.76rem;font-weight:600;cursor:pointer;
+      background:var(--surface);border:1px solid var(--border);color:var(--muted);
+      transition:all .15s;
+    }
+    .tab-btn.active { background:rgba(244,169,0,.15);border-color:rgba(244,169,0,.4);color:#F4A900; }
+    .tab-btn:hover:not(.active) { border-color:var(--solar);color:var(--solar); }
+    .interp-badge {
+      font-size:.68rem;color:var(--fv);background:var(--fv-dim);border:1px solid var(--fv-bord);
+      border-radius:8px;padding:4px 10px;display:none;
+    }
+
+    /* ── Grid helpers ──────────────────────────────────────────────────── */
+    .row { display:grid;gap:16px;margin-bottom:20px; }
+    .row-4 { grid-template-columns:repeat(4,1fr); }
+    .row-2 { grid-template-columns:repeat(2,1fr); }
+    .row-3 { grid-template-columns:repeat(3,1fr); }
+    .row-4c { grid-template-columns:repeat(4,1fr); }
+    @media(max-width:1024px) { .row-4{grid-template-columns:repeat(2,1fr)} .row-4c{grid-template-columns:repeat(2,1fr)} }
+    @media(max-width:640px)  { .row-4{grid-template-columns:1fr} .row-2{grid-template-columns:1fr} .row-3{grid-template-columns:1fr} .row-4c{grid-template-columns:repeat(2,1fr)} }
+
+    /* ── Glass card ────────────────────────────────────────────────────── */
+    .card {
+      background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+      padding:20px;backdrop-filter:blur(12px);position:relative;overflow:hidden;
+    }
+    .card::before {
+      content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+      background:linear-gradient(135deg,rgba(255,255,255,.05) 0%,transparent 60%);
+    }
+
+    /* ── KPI card ──────────────────────────────────────────────────────── */
+    .kpi { display:flex;align-items:center;gap:14px; }
+    .kpi-icon {
+      width:48px;height:48px;border-radius:13px;display:flex;align-items:center;
+      justify-content:center;font-size:20px;flex-shrink:0;
+    }
+    .kpi-val  { font-size:1.5rem;font-weight:700;line-height:1;color:var(--text); }
+    .kpi-lbl  { font-size:.72rem;color:var(--muted);margin-top:3px; }
+    .kpi-sub  { font-size:.68rem;color:var(--muted);opacity:.7;margin-top:2px; }
+
+    /* ── Chart card ────────────────────────────────────────────────────── */
+    .chart-head {
+      display:flex;align-items:center;justify-content:space-between;gap:8px;
+      margin-bottom:12px;flex-wrap:wrap;
+    }
+    .chart-lbl { font-size:.78rem;color:var(--muted);font-weight:600; }
+    .year-btns { display:flex;gap:4px; }
+    .yr-btn {
+      font-size:.68rem;font-weight:700;padding:3px 9px;border-radius:6px;cursor:pointer;
+      background:var(--surface);border:1px solid var(--border);color:var(--muted);transition:all .15s;
+    }
+    .yr-btn.active { background:rgba(244,169,0,.15);border-color:rgba(244,169,0,.4);color:#F4A900; }
+    .yr-btn:hover:not(.active) { border-color:var(--solar);color:var(--solar); }
+    canvas { display:block; }
+
+    /* ── Inversor card ─────────────────────────────────────────────────── */
+    .inv { display:flex;align-items:center;gap:12px; }
+    .inv-num {
+      width:44px;height:44px;border-radius:50%;display:flex;align-items:center;
+      justify-content:center;font-size:1.1rem;font-weight:700;flex-shrink:0;
+    }
+    .inv-name { font-size:.88rem;font-weight:600; }
+    .inv-sn   { font-size:.7rem;color:var(--muted); }
+    .inv-ok   { color:#4ade80;font-size:.76rem;margin-top:2px; }
+    .inv-err  { color:#f87171;font-size:.76rem;margin-top:2px; }
+
+    /* ── Metric boxes ──────────────────────────────────────────────────── */
+    .metric {
+      border-radius:var(--radius);padding:20px;text-align:center;
+      position:relative;overflow:hidden;
+    }
+    .metric-icon { font-size:2.8rem;position:absolute;top:-6px;left:-6px;opacity:.12; }
+    .metric-val  { font-size:1.8rem;font-weight:700;color:#fff;position:relative; }
+    .metric-lbl  { font-size:.76rem;color:rgba(255,255,255,.85);margin-top:2px;position:relative; }
+    .metric-sub  { font-size:.68rem;color:rgba(255,255,255,.6);margin-top:2px;position:relative; }
+
+    /* ── Tabla ─────────────────────────────────────────────────────────── */
+    .section-title {
+      font-size:.72rem;font-weight:700;letter-spacing:.10em;text-transform:uppercase;
+      color:var(--muted);margin-bottom:12px;
+    }
+    table { width:100%;border-collapse:collapse;font-size:.78rem; }
+    thead th {
+      background:rgba(255,255,255,.04);color:var(--muted);padding:8px 10px;
+      text-align:center;font-weight:600;border-bottom:1px solid var(--border);
+    }
+    thead th:first-child { text-align:left; }
+    tbody td { padding:7px 10px;text-align:center;border-bottom:1px solid rgba(255,255,255,.05);color:var(--text); }
+    tbody td:first-child { text-align:left;font-weight:500; }
+    tbody tr:hover td { background:rgba(244,169,0,.04); }
+    tfoot td { padding:8px 10px;text-align:center;border-top:2px solid var(--border);font-weight:700; }
+    tfoot td:first-child { text-align:left; }
+
+    /* ── Panning serie temporal ─────────────────────────────────────────── */
+    .temporal-wrap { position:relative; }
+    .pan-btn {
+      position:absolute;top:50%;transform:translateY(-50%);z-index:10;
+      width:28px;height:64px;border-radius:8px;cursor:pointer;
+      background:rgba(6,13,31,.85);border:1px solid var(--border);
+      color:var(--solar);font-size:.85rem;display:flex;align-items:center;
+      justify-content:center;transition:background .15s,color .15s;
+      backdrop-filter:blur(6px);
+    }
+    .pan-btn:hover { background:rgba(244,169,0,.2);color:#fff; }
+    .pan-l { left:4px; }
+    .pan-r { right:4px; }
+    .pan-info { font-size:.7rem;color:var(--muted);text-align:center;margin-top:6px; }
+
+    /* ── Footer ────────────────────────────────────────────────────────── */
+    .footer {
+      margin-top:32px;padding-top:20px;border-top:1px solid var(--border);
+      font-size:.72rem;color:var(--muted);display:flex;justify-content:space-between;
+      flex-wrap:wrap;gap:8px;
+    }
+    .footer a { color:var(--muted);text-decoration:none; }
+    .footer a:hover { color:var(--text); }
+
+    /* ── Print ─────────────────────────────────────────────────────────── */
+    @media print {
+      .bg-canvas,.sticky-header,.tab-row,.pan-btn,.footer { display:none!important; }
+      .page { padding:0!important; }
+      .card { border:1px solid #ccc!important;background:#fff!important; }
+      .kpi-val,.inv-name,.metric-val { color:#111!important; }
+      .kpi-lbl,.kpi-sub,.inv-sn,.chart-lbl { color:#555!important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-canvas">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="sticky-header">
+  <header class="topbar">
+    <a class="home-btn" href="index.html">← Inicio</a>
+    <div class="topbar-title">
+      <div class="fv-badge">⚡</div>
+      <div>
+        <h1>Planta Fotovoltaica · EIE-UES</h1>
+        <p>13.7179°N, 89.2018°W · ~700 m s.n.m. · 12 × Sharp NT-175UC · 3 × SMA SB 700U · 2 100 W nominales</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="norma-chip">IEC 61724-1:2021</span>
+      <button class="theme-btn" id="theme-btn">🌙</button>
+    </div>
+  </header>
+  <nav class="sec-nav">
+    <button class="sec-btn active" onclick="navScrollTo('#sec-kpis',this)">📊 KPIs</button>
+    <button class="sec-btn" onclick="navScrollTo('#sec-charts',this)">⚡ E_AC &amp; PR</button>
+    <button class="sec-btn" onclick="navScrollTo('#sec-inv',this)">🔌 Inversores</button>
+    <button class="sec-btn" onclick="navScrollTo('#sec-metrics',this)">📈 Métricas</button>
+    <button class="sec-btn" onclick="navScrollTo('#sec-tabla',this)">📋 Tabla Mensual</button>
+    <button class="sec-btn" onclick="navScrollTo('#sec-temporal',this)">📅 Serie Temporal</button>
+    <button class="sec-btn" onclick="navScrollTo('#sec-hpoa',this)">☀️ H_poa</button>
+  </nav>
+</div>
+
+<div class="page">
+
+  <!-- Tab Real / Interpolado -->
+  <div class="tab-row">
+    <button class="tab-btn active" id="btn-real" onclick="switchTab('real',this)">🗄 Datos Reales</button>
+    <button class="tab-btn" id="btn-interp" onclick="switchTab('interp',this)">📈 Datos Interpolados</button>
+    <span class="interp-badge" id="interp-badge">
+      IEC 61724-1 · 40 archivos · 58 filas generadas · +1.6 kWh (0.031%) · Método: lineal ≤30 min / PCHIP ≤60 min
+    </span>
+  </div>
+
+  <!-- ── KPIs ─────────────────────────────────────────────────────────── -->
+  <div id="sec-kpis" class="row row-4">
+    <div class="card">
+      <div class="kpi">
+        <div class="kpi-icon" style="background:rgba(244,169,0,.15);border:1px solid rgba(244,169,0,.3)">☀️</div>
+        <div>
+          <div class="kpi-val">5.355</div>
+          <div class="kpi-lbl">H_poa media [kWh/m²·día]</div>
+          <div class="kpi-sub">Irradiación solar diaria promedio</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="kpi">
+        <div class="kpi-icon" style="background:rgba(96,165,250,.15);border:1px solid rgba(96,165,250,.3)">⚡</div>
+        <div>
+          <div class="kpi-val">5,932</div>
+          <div class="kpi-lbl">E_AC total [kWh]</div>
+          <div class="kpi-sub">Energía AC generada 2023–2025</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="kpi">
+        <div class="kpi-icon" style="background:rgba(74,222,128,.15);border:1px solid rgba(74,222,128,.3)">💵</div>
+        <div>
+          <div class="kpi-val">$1,424</div>
+          <div class="kpi-lbl">Ahorro estimado [USD]</div>
+          <div class="kpi-sub">@$0.240/kWh · SIGET jun 2025</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="kpi">
+        <div class="kpi-icon" style="background:rgba(192,132,252,.15);border:1px solid rgba(192,132,252,.3)">📈</div>
+        <div>
+          <div class="kpi-val" id="kpi-pr">65.8%</div>
+          <div class="kpi-lbl">PR_activo medio</div>
+          <div class="kpi-sub" id="kpi-prs">PR_sistema IEC = 43.9%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Charts E_AC + PR ──────────────────────────────────────────────── -->
+  <div id="sec-charts" class="row row-2">
+    <div class="card">
+      <div class="chart-head">
+        <span class="chart-lbl">⚡ Energía AC mensual [kWh]</span>
+        <div class="year-btns">
+          <button class="yr-btn active" onclick="filtrarEnergia('todos',this)">Todos</button>
+          <button class="yr-btn" onclick="filtrarEnergia('2023',this)">2023</button>
+          <button class="yr-btn" onclick="filtrarEnergia('2024',this)">2024</button>
+          <button class="yr-btn" onclick="filtrarEnergia('2025',this)">2025</button>
+        </div>
+      </div>
+      <canvas id="chartEnergia" style="max-height:220px"></canvas>
+    </div>
+    <div class="card">
+      <div class="chart-head">
+        <span class="chart-lbl">📈 PR_activo vs PR_sistema [%]</span>
+        <div class="year-btns">
+          <button class="yr-btn" onclick="filtrarPR('2023',this)">2023</button>
+          <button class="yr-btn" onclick="filtrarPR('2024',this)">2024</button>
+          <button class="yr-btn active" onclick="filtrarPR('2025',this)">2025</button>
+        </div>
+      </div>
+      <canvas id="chartPR" style="max-height:220px"></canvas>
+    </div>
+  </div>
+
+  <!-- ── Inversores ───────────────────────────────────────────────────── -->
+  <p class="section-title" id="sec-inv">Estado de Inversores · SMA Sunny Boy SB 700U</p>
+  <div class="row row-3">
+    <div class="card">
+      <div class="inv">
+        <div class="inv-num" style="background:rgba(96,165,250,.15);color:#60a5fa">1</div>
+        <div>
+          <div class="inv-name">INV S/N 2000801893</div>
+          <div class="inv-sn">SMA Sunny Boy SB 700U · 700 W</div>
+          <div class="inv-ok">✅ ACTIVO — Modo MPP</div>
+          <div class="inv-sn" style="margin-top:3px">Operativo desde 2023</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="inv">
+        <div class="inv-num" style="background:rgba(248,113,113,.15);color:#f87171">2</div>
+        <div>
+          <div class="inv-name">INV S/N 2000801894</div>
+          <div class="inv-sn">SMA Sunny Boy SB 700U · 700 W</div>
+          <div class="inv-err">❌ AVERIADO — Modo Disturbance</div>
+          <div class="inv-sn" style="margin-top:3px">Falla desde 2023 · Pac ≈ 0 W</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="inv">
+        <div class="inv-num" style="background:rgba(74,222,128,.15);color:#4ade80">3</div>
+        <div>
+          <div class="inv-name">INV S/N 2000801917</div>
+          <div class="inv-sn">SMA Sunny Boy SB 700U · 700 W</div>
+          <div class="inv-ok">✅ ACTIVO — Modo MPP</div>
+          <div class="inv-sn" style="margin-top:3px">Operativo desde 2023</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Métricas ─────────────────────────────────────────────────────── -->
+  <p class="section-title" id="sec-metrics">Métricas Globales 2023–2025</p>
+  <div class="row row-4c">
+    <div class="metric" style="background:linear-gradient(135deg,#1e3a5f,#1565C0)">
+      <div class="metric-icon">📅</div>
+      <div class="metric-val">1,218</div>
+      <div class="metric-lbl">Días procesados</div>
+      <div class="metric-sub">1,015 con irradiancia (83.3%)</div>
+    </div>
+    <div class="metric" style="background:linear-gradient(135deg,#3b1f5e,#6A1B9A)">
+      <div class="metric-icon">📈</div>
+      <div class="metric-val">63.1%</div>
+      <div class="metric-lbl">PR_activo medio</div>
+      <div class="metric-sub">P_nom = 1 400 W (2 activos)</div>
+    </div>
+    <div class="metric" style="background:linear-gradient(135deg,#5c1111,#B71C1C)">
+      <div class="metric-icon">⚠️</div>
+      <div class="metric-val">42.1%</div>
+      <div class="metric-lbl">PR_sistema IEC</div>
+      <div class="metric-sub">P_nom = 2 100 W (3 instalados)</div>
+    </div>
+    <div class="metric" style="background:linear-gradient(135deg,#0f3a1a,#1B5E20)">
+      <div class="metric-icon">💵</div>
+      <div class="metric-val">$1.17</div>
+      <div class="metric-lbl">Ahorro medio / día</div>
+      <div class="metric-sub">Total: $1,424 USD</div>
+    </div>
+  </div>
+
+  <!-- ── Tabla mensual ────────────────────────────────────────────────── -->
+  <p class="section-title" id="sec-tabla">Tabla Mensual Detallada · E_AC · H_poa · PR · Ahorro</p>
+  <div class="card" style="margin-bottom:20px">
+    <div class="chart-head">
+      <span class="chart-lbl">Seleccionar año</span>
+      <div class="year-btns">
+        <button class="yr-btn active" onclick="filtrarTabla('2023',this)">2023</button>
+        <button class="yr-btn" onclick="filtrarTabla('2024',this)">2024</button>
+        <button class="yr-btn" onclick="filtrarTabla('2025',this)">2025</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="tablaMensual">
+        <thead>
+          <tr>
+            <th>Mes</th><th>E_AC [kWh]</th><th>H_poa [kWh/m²]</th>
+            <th>PR_activo [%]</th><th>PR_sistema [%]</th><th>Ahorro [USD]</th>
+          </tr>
+        </thead>
+        <tbody id="tablaBody"></tbody>
+        <tfoot id="tablaFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Serie temporal ───────────────────────────────────────────────── -->
+  <p class="section-title" id="sec-temporal">Serie Temporal Mensual 2023–2025 · H_poa · E_AC · PR_activo</p>
+  <div class="card" style="margin-bottom:20px">
+    <div class="temporal-wrap">
+      <button class="pan-btn pan-l" onclick="panearSerie(-1)">&#9664;</button>
+      <canvas id="chartTemporal" style="max-height:260px"></canvas>
+      <button class="pan-btn pan-r" onclick="panearSerie(1)">&#9654;</button>
+    </div>
+    <div class="pan-info" id="pan-info"></div>
+  </div>
+
+  <!-- ── H_poa por año ────────────────────────────────────────────────── -->
+  <p class="section-title" id="sec-hpoa">H_poa Media Mensual [kWh/m²·día] por Año</p>
+  <div class="card" style="margin-bottom:20px">
+    <div class="chart-head">
+      <span class="chart-lbl">☀️ Irradiancia en el plano del panel</span>
+      <div class="year-btns">
+        <button class="yr-btn active" onclick="filtrarHpoa('todos',this)">Todos</button>
+        <button class="yr-btn" onclick="filtrarHpoa('2023',this)">2023</button>
+        <button class="yr-btn" onclick="filtrarHpoa('2024',this)">2024</button>
+        <button class="yr-btn" onclick="filtrarHpoa('2025',this)">2025</button>
+      </div>
+    </div>
+    <canvas id="chartHpoa" style="max-height:240px"></canvas>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span>
+      Dashboard Planta FV · EIE-UES · 2023–2026 · IEC 61724-1:2021 ·
+      12 × Sharp NT-175UC 175W · 3 × SMA SB 700U · Tarifa $0.240/kWh (AES El Salvador / SIGET, jun 2025) ·
+      Refs: IEEE Xplore 8596323 · 9272994 · 6652489
+    </span>
+    <a href="https://repositorio.ues.edu.sv/items/3d261712-069e-4d10-81a0-0972dc514e4d"
+       target="_blank" rel="noopener">Repositorio UES</a>
+  </footer>
+
+</div><!-- /page -->
+
+<script>
+'use strict';
+
+// ── Datos ────────────────────────────────────────────────────────────────────
+const MESES  = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const TARIFA = 0.240;
+
+const em = {
+  "2023":[167.7,154.3,132.8,103.1,0.0,5.8,158.3,144.2,158.7,130.8,152.6,156.0],
+  "2024":[150.9,169.0,157.3,141.0,128.9,102.8,164.5,174.3,129.7,162.8,210.2,253.3],
+  "2025":[182.2,152.6,171.7,154.8,133.5,115.5,156.9,147.5,135.7,137.3,164.9,167.2]
+};
+const hm = {
+  "2023":[5.415,6.155,5.577,4.438,0,3.6,6.169,5.501,5.94,4.672,5.179,5.059],
+  "2024":[5.12,6.296,5.999,5.665,4.576,3.795,5.967,6.148,4.6,5.252,4.768,5.069],
+  "2025":[5.466,5.505,6.001,6.481,5.238,4.565,5.871,5.545,5.025,4.626,5.311,4.557]
+};
+const pm = {
+  "2023":[70.8,64.0,60.8,54.9,0,57.6,59.2,60.4,63.7,64.0,70.0,70.7],
+  "2024":[66.7,65.9,59.7,61.3,64.1,63.5,63.7,65.4,67.2,71.2,75.0,75.7],
+  "2025":[76.7,70.5,65.9,62.3,59.5,59.5,57.9,60.6,65.0,66.6,73.7,73.8]
+};
+const ps = {
+  "2023":[47.2,42.6,40.5,36.6,0,38.4,39.4,40.3,42.4,42.7,46.7,47.1],
+  "2024":[44.5,43.9,39.8,40.9,42.7,42.3,42.5,43.6,44.8,47.4,50.0,50.5],
+  "2025":[51.1,47.0,43.9,41.5,39.7,39.7,38.6,40.4,43.3,44.4,49.2,49.2]
+};
+const em_i = {
+  "2023":[167.8,154.3,132.7,103.3,0.0,5.8,158.3,144.3,158.9,130.8,152.6,156.1],
+  "2024":[150.9,169.0,157.3,141.0,128.9,102.8,164.6,174.5,129.8,162.8,210.2,253.5],
+  "2025":[182.2,152.6,171.8,154.8,133.5,115.5,157.0,147.7,135.7,137.3,164.9,167.2]
+};
+const hm_i = {
+  "2023":[5.418,6.156,5.568,4.447,0,3.597,6.17,5.501,5.946,4.672,5.179,5.062],
+  "2024":[5.12,6.296,5.999,5.665,4.576,3.795,5.975,6.156,4.602,5.253,4.768,5.073],
+  "2025":[5.466,5.505,6.006,6.481,5.237,4.569,5.874,5.56,5.025,4.626,5.311,4.559]
+};
+const pm_i = {
+  "2023":[70.8,64.0,60.8,54.9,0,57.6,59.1,60.4,63.6,64.0,70.0,70.7],
+  "2024":[66.7,65.9,59.7,61.3,64.1,63.5,63.7,65.4,67.2,71.2,75.0,75.7],
+  "2025":[76.7,70.5,65.9,62.3,59.5,59.5,57.9,60.5,65.0,66.6,73.7,73.8]
+};
+const ps_i = {
+  "2023":[47.2,42.6,40.6,36.6,0,38.4,39.4,40.3,42.4,42.7,46.7,47.1],
+  "2024":[44.5,43.9,39.8,40.9,42.7,42.3,42.4,43.6,44.8,47.4,50.0,50.5],
+  "2025":[51.1,47.0,43.9,41.5,39.7,39.6,38.6,40.3,43.3,44.4,49.2,49.2]
+};
+
+const serieLabels = ["2023-01","2023-02","2023-03","2023-04","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12"];
+const serieHpoa = [5.415,6.155,5.577,4.438,3.6,6.169,5.501,5.94,4.672,5.179,5.059,5.12,6.296,5.999,5.665,4.576,3.795,5.967,6.148,4.6,5.252,4.768,5.069,5.466,5.505,6.001,6.481,5.238,4.565,5.871,5.545,5.025,4.626,5.311,4.557];
+const serieEAC  = [167.7,154.3,132.8,103.1,5.8,158.3,144.2,158.7,130.8,152.6,156.0,150.9,169.0,157.3,141.0,128.9,102.8,164.5,174.3,129.7,162.8,210.2,253.3,182.2,152.6,171.7,154.8,133.5,115.5,156.9,147.5,135.7,137.3,164.9,167.2];
+const seriePR   = [70.8,64.0,60.8,54.9,57.6,59.2,60.4,63.7,64.0,70.0,70.7,66.7,65.9,59.7,61.3,64.1,63.5,63.7,65.4,67.2,71.2,75.0,75.7,76.7,70.5,65.9,62.3,59.5,59.5,57.9,60.6,65.0,66.6,73.7,73.8];
+const seriePR_i = [70.8,64.0,60.8,54.9,57.6,59.1,60.4,63.6,64.0,70.0,70.7,66.7,65.9,59.7,61.3,64.1,63.5,63.7,65.4,67.2,71.2,75.0,75.7,76.7,70.5,65.9,62.3,59.5,59.5,57.9,60.5,65.0,66.6,73.7,73.8];
+
+let modoActivo = 'real';
+const getEm = () => modoActivo === 'interp' ? em_i : em;
+const getHm = () => modoActivo === 'interp' ? hm_i : hm;
+const getPm = () => modoActivo === 'interp' ? pm_i : pm;
+const getPs = () => modoActivo === 'interp' ? ps_i : ps;
+const getSeriePR = () => modoActivo === 'interp' ? seriePR_i : seriePR;
+
+// ── Chart.js defaults ──────────────────────────────────────────────────────
+Chart.defaults.global.animation.duration       = 700;
+Chart.defaults.global.defaultFontColor         = '#6b8db5';
+Chart.defaults.global.defaultFontSize          = 11;
+Chart.defaults.global.defaultFontFamily        = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+Chart.defaults.global.legend.labels.padding    = 12;
+Chart.defaults.global.legend.labels.usePointStyle = true;
+Chart.defaults.global.tooltips.backgroundColor = '#0e1b38';
+Chart.defaults.global.tooltips.borderColor     = 'rgba(255,255,255,.12)';
+Chart.defaults.global.tooltips.borderWidth     = 1;
+Chart.defaults.global.tooltips.titleFontColor  = '#e8f2ff';
+Chart.defaults.global.tooltips.bodyFontColor   = '#6b8db5';
+Chart.defaults.scale.gridLines.color           = 'rgba(255,255,255,.06)';
+Chart.defaults.scale.gridLines.zeroLineColor   = 'rgba(255,255,255,.12)';
+Chart.defaults.scale.gridLines.drawBorder      = false;
+Chart.defaults.scale.ticks.fontColor           = '#6b8db5';
+Chart.defaults.scale.ticks.padding             = 8;
+Chart.defaults.global.elements.point.radius    = 2;
+Chart.defaults.global.responsive               = true;
+Chart.defaults.global.maintainAspectRatio      = false;
+
+const COL = { "2023":'#fb923c', "2024":'#60a5fa', "2025":'#4ade80' };
+
+// ── Chart 1: Energía mensual ─────────────────────────────────────────────
+const chartEnergiaInst = new Chart(document.getElementById('chartEnergia'), {
+  type: 'bar',
+  data: {
+    labels: MESES,
+    datasets: Object.keys(em).map(a => ({
+      label: a, data: em[a],
+      backgroundColor: COL[a]+'99', borderColor: COL[a], borderWidth: 1, barPercentage: .65
+    }))
+  },
+  options: {
+    scales: {
+      yAxes: [{ ticks:{ beginAtZero:true }, scaleLabel:{ display:true, labelString:'kWh', fontColor:'#6b8db5' } }],
+      xAxes: [{ gridLines:{ display:false } }]
+    }
+  }
+});
+
+function filtrarEnergia(anio, btn) {
+  document.querySelectorAll('#sec-charts .row-2 > .card:first-child .yr-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const src = getEm();
+  const anios = anio === 'todos' ? Object.keys(src) : [anio];
+  chartEnergiaInst.data.datasets = anios.map(a => ({
+    label: a, data: src[a],
+    backgroundColor: COL[a]+'99', borderColor: COL[a], borderWidth: 1, barPercentage: .65
+  }));
+  chartEnergiaInst.update();
+}
+
+// ── Chart 2: PR ──────────────────────────────────────────────────────────
+const chartPRInst = new Chart(document.getElementById('chartPR'), {
+  type: 'line',
+  data: {
+    labels: MESES,
+    datasets: [
+      { label:'PR_activo 2025', data:getPm()['2025'], borderColor:'#c084fc',
+        backgroundColor:'rgba(192,132,252,.08)', fill:true, lineTension:.35, borderWidth:2 },
+      { label:'PR_sistema 2025', data:getPs()['2025'], borderColor:'#fb923c',
+        backgroundColor:'rgba(251,146,60,.08)', fill:true, lineTension:.35, borderWidth:2 },
+      { label:'Zona óptima IEC (70%)', data:Array(12).fill(70),
+        borderColor:'#4ade80', backgroundColor:'transparent',
+        borderDash:[6,3], borderWidth:1.5, pointRadius:0 }
+    ]
+  },
+  options: {
+    scales: {
+      yAxes: [{ ticks:{ min:0, max:90, stepSize:15 }, scaleLabel:{ display:true, labelString:'%', fontColor:'#6b8db5' } }],
+      xAxes: [{ gridLines:{ display:false } }]
+    }
+  }
+});
+
+function filtrarPR(anio, btn) {
+  document.querySelectorAll('#sec-charts .row-2 > .card:last-child .yr-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  chartPRInst.data.datasets = [
+    { label:`PR_activo ${anio}`, data:getPm()[anio], borderColor:'#c084fc',
+      backgroundColor:'rgba(192,132,252,.08)', fill:true, lineTension:.35, borderWidth:2 },
+    { label:`PR_sistema ${anio}`, data:getPs()[anio], borderColor:'#fb923c',
+      backgroundColor:'rgba(251,146,60,.08)', fill:true, lineTension:.35, borderWidth:2 },
+    { label:'Zona óptima IEC (70%)', data:Array(12).fill(70),
+      borderColor:'#4ade80', backgroundColor:'transparent',
+      borderDash:[6,3], borderWidth:1.5, pointRadius:0 }
+  ];
+  chartPRInst.update();
+}
+
+// ── Chart 3: Serie temporal con panning ───────────────────────────────────
+const VENTANA = 12;
+let vInicio = 0;
+const getV = arr => arr.slice(vInicio, vInicio + VENTANA);
+
+const chartTemporalInst = new Chart(document.getElementById('chartTemporal'), {
+  type: 'line',
+  data: {
+    labels: getV(serieLabels),
+    datasets: [
+      { label:'H_poa [kWh/m²]', data:getV(serieHpoa), borderColor:'#F4A900',
+        backgroundColor:'rgba(244,169,0,.08)', fill:true, lineTension:.35, borderWidth:2, yAxisID:'yH' },
+      { label:'E_AC [kWh]', data:getV(serieEAC), borderColor:'#60a5fa',
+        backgroundColor:'transparent', fill:false, lineTension:.35, borderWidth:1.5, yAxisID:'yE', borderDash:[4,2] },
+      { label:'PR_activo [%]', data:getV(getSeriePR()), borderColor:'#c084fc',
+        backgroundColor:'transparent', fill:false, lineTension:.35, borderWidth:2, yAxisID:'yP' }
+    ]
+  },
+  options: {
+    scales: {
+      yAxes: [
+        { id:'yH', position:'left', ticks:{min:0,max:9,stepSize:3},
+          scaleLabel:{display:true,labelString:'H_poa [kWh/m²]',fontColor:'#F4A900'} },
+        { id:'yE', position:'left', ticks:{min:0,max:280,stepSize:70},
+          scaleLabel:{display:true,labelString:'E_AC [kWh]',fontColor:'#60a5fa'}, gridLines:{display:false} },
+        { id:'yP', position:'right', ticks:{min:40,max:85,stepSize:15},
+          scaleLabel:{display:true,labelString:'PR [%]',fontColor:'#c084fc'}, gridLines:{display:false} }
+      ],
+      xAxes: [{ gridLines:{display:false}, ticks:{maxRotation:45,minRotation:30} }]
+    }
+  }
+});
+
+function panInfoTxt() {
+  const ini = serieLabels[vInicio];
+  const fin = serieLabels[Math.min(vInicio+VENTANA-1, serieLabels.length-1)];
+  return `${ini} — ${fin}  ·  ${vInicio+1}–${Math.min(vInicio+VENTANA,serieLabels.length)} de ${serieLabels.length} meses  ·  ◀ ▶ para navegar`;
+}
+
+function refrescarTemporal() {
+  chartTemporalInst.data.labels           = getV(serieLabels);
+  chartTemporalInst.data.datasets[0].data = getV(serieHpoa);
+  chartTemporalInst.data.datasets[1].data = getV(serieEAC);
+  chartTemporalInst.data.datasets[2].data = getV(getSeriePR());
+  chartTemporalInst.update();
+  document.getElementById('pan-info').textContent = panInfoTxt();
+}
+
+function panearSerie(dir) {
+  vInicio = Math.max(0, Math.min(serieLabels.length - VENTANA, vInicio + dir * Math.round(VENTANA * .75)));
+  refrescarTemporal();
+}
+document.getElementById('pan-info').textContent = panInfoTxt();
+
+// ── Chart 4: H_poa por año ────────────────────────────────────────────────
+const chartHpoaInst = new Chart(document.getElementById('chartHpoa'), {
+  type: 'line',
+  data: {
+    labels: MESES,
+    datasets: Object.keys(hm).map(a => ({
+      label: a, data: hm[a], borderColor: COL[a],
+      backgroundColor: COL[a]+'14', fill:true, lineTension:.35, borderWidth:2
+    }))
+  },
+  options: {
+    scales: {
+      yAxes: [{ ticks:{min:0,max:8,stepSize:2}, scaleLabel:{display:true,labelString:'kWh/m²·día',fontColor:'#6b8db5'} }],
+      xAxes: [{ gridLines:{display:false} }]
+    }
+  }
+});
+
+function filtrarHpoa(anio, btn) {
+  document.querySelectorAll('#sec-hpoa ~ .card .yr-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const src = getHm();
+  const anios = anio === 'todos' ? Object.keys(src) : [anio];
+  chartHpoaInst.data.datasets = anios.map(a => ({
+    label: a, data: src[a], borderColor: COL[a],
+    backgroundColor: COL[a]+'14', fill:true, lineTension:.35, borderWidth:2
+  }));
+  chartHpoaInst.update();
+}
+
+// ── Tabla mensual ─────────────────────────────────────────────────────────
+function filtrarTabla(anio, btn) {
+  document.querySelectorAll('#sec-tabla ~ .card .yr-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderTabla(anio);
+}
+
+function renderTabla(anio) {
+  const eac  = getEm()[anio] || Array(12).fill(0);
+  const hpoa = getHm()[anio] || Array(12).fill(0);
+  const pra  = getPm()[anio] || Array(12).fill(0);
+  const prsi = getPs()[anio] || Array(12).fill(0);
+  let totalE=0, totalH=0, totalA=0, rows='';
+  MESES.forEach((mes, i) => {
+    const e=eac[i]||0, h=hpoa[i]||0, pa=pra[i]||0, ps_=prsi[i]||0;
+    totalE+=e; totalH+=h; totalA+=e*TARIFA;
+    rows += `<tr>
+      <td>${mes}</td>
+      <td>${e>0?e.toFixed(1):'—'}</td>
+      <td>${h>0?h.toFixed(3):'—'}</td>
+      <td style="color:#c084fc">${pa>0?pa.toFixed(1)+'%':'—'}</td>
+      <td style="color:#fb923c">${ps_>0?ps_.toFixed(1)+'%':'—'}</td>
+      <td style="color:#4ade80">${e>0?'$'+(e*TARIFA).toFixed(2):'—'}</td>
+    </tr>`;
+  });
+  document.getElementById('tablaBody').innerHTML = rows;
+  document.getElementById('tablaFoot').innerHTML = `<tr>
+    <td>Total / Prom.</td>
+    <td style="color:#60a5fa">${totalE.toFixed(1)}</td>
+    <td style="color:#F4A900">${(totalH/12).toFixed(3)}</td>
+    <td style="color:#c084fc">—</td>
+    <td style="color:#fb923c">—</td>
+    <td style="color:#4ade80">$${totalA.toFixed(2)}</td>
+  </tr>`;
+}
+renderTabla('2023');
+
+// ── Switch tab Real / Interpolado ─────────────────────────────────────────
+function switchTab(modo, btn) {
+  modoActivo = modo;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('interp-badge').style.display = modo==='interp' ? 'inline' : 'none';
+  const prsEl = document.getElementById('kpi-prs');
+  if (prsEl) prsEl.textContent = modo==='interp' ? 'PR_sistema IEC = 43.9% · ★ Interpolado' : 'PR_sistema IEC = 43.9%';
+  // Re-render keeping current year selections
+  const anioE = document.querySelector('#sec-charts .row-2 > .card:first-child .yr-btn.active')?.textContent?.trim()||'todos';
+  const anioP = document.querySelector('#sec-charts .row-2 > .card:last-child .yr-btn.active')?.textContent?.trim()||'2025';
+  const anioH = document.querySelector('#sec-hpoa ~ .card .yr-btn.active')?.textContent?.trim()||'todos';
+  const anioT = document.querySelector('#sec-tabla ~ .card .yr-btn.active')?.textContent?.trim()||'2023';
+  filtrarEnergia(anioE.toLowerCase());
+  filtrarPR(anioP); filtrarHpoa(anioH.toLowerCase());
+  renderTabla(anioT); refrescarTemporal();
+}
+
+// ── Nav scroll ────────────────────────────────────────────────────────────
+function navScrollTo(id, btn) {
+  document.querySelectorAll('.sec-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const el = document.querySelector(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Theme toggle ──────────────────────────────────────────────────────────
+let dark = true;
+document.getElementById('theme-btn').addEventListener('click', () => {
+  dark = !dark;
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.getElementById('theme-btn').textContent = dark ? '🌙' : '☀️';
+  // Update chart defaults for light mode
+  const fc = dark ? '#6b8db5' : '#4a6a90';
+  const gc = dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.06)';
+  Chart.defaults.global.defaultFontColor  = fc;
+  Chart.defaults.scale.gridLines.color    = gc;
+  Chart.defaults.scale.ticks.fontColor    = fc;
+  [chartEnergiaInst, chartPRInst, chartTemporalInst, chartHpoaInst].forEach(c => c.update());
+});
+</script>
+</body>
+</html>

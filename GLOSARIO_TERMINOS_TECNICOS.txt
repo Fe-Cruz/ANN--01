@@ -1,0 +1,326 @@
+================================================================================
+  GLOSARIO DE TÉRMINOS TÉCNICOS
+  Proyecto: Dashboard Meteorológico — Estaciones EEP & UES
+  Curso: Métodos Numéricos · ANN 2026
+================================================================================
+
+Organización: alfabética dentro de cada sección temática.
+
+────────────────────────────────────────────────────────────────────────────────
+  I.  ESTADÍSTICA DESCRIPTIVA
+────────────────────────────────────────────────────────────────────────────────
+
+BINS (Clases / Intervalos de un histograma)
+  Un histograma divide el rango de valores de una variable en intervalos
+  contiguos llamados bins. Cada bin tiene un ancho fijo y se cuenta cuántos
+  datos caen dentro de él. La cantidad de bins k determina la resolución del
+  histograma: pocos bins ocultan la forma de la distribución; demasiados la
+  fragmentan en ruido.
+  Ejemplo: si la temperatura va de 14 °C a 35 °C y se usan 18 bins, cada bin
+  tiene un ancho de (35-14)/18 ≈ 1.17 °C.
+  Ver también: Ley de Sturges.
+
+COEFICIENTE DE VARIACIÓN (CV o CV%)
+  Medida de dispersión relativa. Expresa la desviación estándar como porcentaje
+  de la media:
+      CV% = (σ / x̄) × 100
+  Permite comparar la variabilidad de variables con unidades o escalas distintas
+  (ej. comparar la dispersión de temperatura en °C con la de presión en hPa).
+  Interpretación orientativa:
+      CV < 15%  → baja variabilidad (dato muy estable)
+      15–30%    → variabilidad moderada
+      CV > 30%  → alta variabilidad
+
+CORRELACIÓN DE PEARSON (r)
+  Mide la fuerza y dirección de la relación lineal entre dos variables X e Y.
+  Fórmula:
+      r = Σ[(xᵢ − x̄)(yᵢ − ȳ)] / (√Σ(xᵢ−x̄)² · √Σ(yᵢ−ȳ)²)
+  Rango: −1 ≤ r ≤ 1
+      r =  1  → correlación positiva perfecta
+      r =  0  → sin correlación lineal
+      r = −1  → correlación negativa perfecta
+  Escala usada en el panel de comparación EEP vs UES:
+      |r| ≥ 0.80  → ★★★ fuerte
+      |r| ≥ 0.50  → ★★  moderada
+      |r| <  0.50 → ★   débil
+  Nota: Pearson detecta solo relaciones LINEALES. Dos variables pueden tener
+  relación no lineal fuerte y aun así r ≈ 0.
+
+CUARTILES (Q1, Q2, Q3)
+  Valores que dividen los datos ordenados en cuatro partes iguales (25% cada una).
+      Q1 = Percentil 25  → el 25% de los datos está por debajo de este valor
+      Q2 = Percentil 50  → la Mediana; mitad de los datos arriba, mitad abajo
+      Q3 = Percentil 75  → el 75% de los datos está por debajo de este valor
+  Ver también: IQR, Percentil.
+
+DECIL
+  Valor que divide los datos en 10 partes iguales. D1 = P10, D2 = P20, …,
+  D9 = P90. En este proyecto los deciles P10 y P90 se muestran en la tabla
+  de percentiles del panel de estadísticas.
+
+DESVIACIÓN ESTÁNDAR (σ — sigma)
+  Medida de dispersión que indica cuánto se alejan los datos de la media, en
+  promedio, medido en las mismas unidades que la variable.
+      σ = √[ Σ(xᵢ − x̄)² / N ]   (población)
+      s = √[ Σ(xᵢ − x̄)² / (N−1) ] (muestra, corrección de Bessel)
+  En este proyecto se usa la fórmula poblacional porque se trabaja con el
+  registro histórico completo, no con una muestra de inferencia.
+  Un σ pequeño indica que los datos están concentrados cerca de la media.
+  Un σ grande indica que los datos están muy dispersos.
+  Ejemplo: temperatura EEP con media 27.60 °C y σ = 3.74 °C → la mayoría de
+  los registros caen entre 23.86 °C y 31.34 °C (±1σ).
+
+INTERPOLACIÓN LINEAL (en percentiles)
+  Cuando el rango exacto de un percentil cae entre dos valores del dataset
+  ordenado, se estima el valor con una fracción proporcional entre ambos vecinos.
+  Fórmula:
+      P(k) = x[i] + (k/100·(N−1) − i) · (x[i+1] − x[i])
+  donde i = floor(k/100·(N−1)).
+  Garantiza que percentiles no enteros (ej. P12.5 para octiles) sean continuos
+  y no salten entre dos valores discretos.
+
+IQR (Rango Intercuartil — Interquartile Range)
+  Medida robusta de dispersión central:
+      IQR = Q3 − Q1
+  Representa el ancho de la caja en un diagrama de caja y bigotes (boxplot).
+  El IQR contiene el 50% central de los datos. Es resistente a valores
+  extremos (outliers) a diferencia de σ.
+  Uso común: definir outliers como valores fuera de [Q1 − 1.5·IQR, Q3 + 1.5·IQR].
+
+LEY DE STURGES (Regla de Sturges)
+  Fórmula para determinar el número óptimo de bins k en un histograma:
+      k = ⌈ 1 + log₂(n) ⌉
+  donde n es el número total de observaciones y ⌈·⌉ es el techo (redondeo
+  hacia arriba).
+  Derivación: asume distribución aproximadamente normal y balancea el error
+  de sesgo (pocos bins) contra el error de varianza (muchos bins).
+  Para n ≈ 126 000 observaciones → k = ⌈1 + log₂(126000)⌉ = ⌈1 + 16.94⌉ = 18.
+  Limitación: tiende a subestimar k para distribuciones muy asimétricas o
+  multimodales. Para esos casos se prefiere la regla de Freedman-Diaconis.
+  En este proyecto: los CSVs de estadísticas históricas almacenan el campo
+  "Bins_Sturges" = 18 para todas las variables (n constante = 126 000 aprox.).
+
+MEDIA ARITMÉTICA (x̄)
+  Promedio clásico: suma de todos los valores dividida entre n.
+      x̄ = (1/N) · Σ xᵢ
+  Sensible a valores extremos (outliers). Cuando la distribución es muy
+  asimétrica, la mediana es más representativa del "centro" de los datos.
+
+MEDIANA (P50 / Q2)
+  Valor central de los datos ordenados. El 50% de observaciones está por
+  debajo y el 50% por encima. Robusta ante outliers.
+  Si n es impar: mediana = x[(n+1)/2]
+  Si n es par:   mediana = (x[n/2] + x[n/2+1]) / 2
+
+MODA
+  Valor que aparece con mayor frecuencia en el dataset. Puede no existir (todos
+  únicos), ser única (unimodal) o múltiple (bimodal, multimodal). Para datos
+  continuos se estima agrupando por bins.
+
+OCTIL
+  Valor que divide los datos en 8 partes iguales (12.5% cada una).
+      O1 = P12.5   O3 = P37.5   O5 = P62.5   O7 = P87.5
+  Los octiles pares (O2, O4, O6, O8) coinciden con cuartiles (Q1, Q2, Q3)
+  y extremos, por eso solo se reportan los impares en el panel.
+
+PERCENTIL (Pₖ)
+  El percentil k es el valor por debajo del cual cae el k% de las observaciones.
+      P0   = mínimo
+      P25  = Q1  (primer cuartil)
+      P50  = mediana
+      P75  = Q3  (tercer cuartil)
+      P100 = máximo
+  En este proyecto se reportan: P1, P5, P10, P25, P50, P75, P90, P95, P99
+  y los octiles P12.5, P37.5, P62.5, P87.5.
+
+VARIANZA (σ²)
+  Cuadrado de la desviación estándar:
+      σ² = Σ(xᵢ − x̄)² / N
+  Tiene unidades al cuadrado (ej. °C²), lo que dificulta su interpretación
+  directa. Se usa principalmente para cálculos algebraicos intermedios
+  (ej. descomposición de varianza en ANOVA).
+
+────────────────────────────────────────────────────────────────────────────────
+  II.  ANÁLISIS NUMÉRICO Y ALGORITMOS
+────────────────────────────────────────────────────────────────────────────────
+
+MERGESORT (Ordenamiento por mezcla)
+  Algoritmo de ordenamiento divide-y-vencerás con complejidad O(n log n)
+  en todos los casos (peor, promedio, mejor). Estable: preserva el orden
+  relativo de elementos iguales.
+  Funcionamiento:
+      1. Dividir la lista en mitades recursivamente hasta listas de 1 elemento.
+      2. Mezclar (merge) dos listas ordenadas en una sola, comparando elemento
+         a elemento.
+  En este proyecto la clase `Estadistica` usa MergeSort para ordenar los datos
+  antes de calcular percentiles. Para n = 126 000 → aprox. 1.7 M comparaciones.
+
+MUESTREO DISTRIBUIDO (Distributed Sampling)
+  Técnica usada en `_dias_indexados()` para detectar el intervalo de registro
+  de cada estación sin leer cada fila: se seleccionan ~100 puntos distribuidos
+  uniformemente a lo largo de todo el dataset (step = max(1, n//100)) y se
+  calcula la diferencia temporal entre filas consecutivas. La moda de estas
+  diferencias es el intervalo modal.
+  Motivación: el CSV de UES comienza con ~4 días a 15 min y luego cambia a
+  5 min. Leer solo las primeras filas hubiera devuelto 15 min (incorrecto).
+  El muestreo distribuido captura el comportamiento mayoritario (5 min) incluso
+  con pocos puntos muestreados.
+
+────────────────────────────────────────────────────────────────────────────────
+  III. VARIABLES METEOROLÓGICAS
+────────────────────────────────────────────────────────────────────────────────
+
+DEW POINT (Punto de rocío)
+  Temperatura a la cual el aire debe enfriarse (a presión constante) para que
+  el vapor de agua comience a condensarse en rocío. Es función de la temperatura
+  del aire y la humedad relativa. Un punto de rocío cercano a la temperatura del
+  aire indica humedad relativa alta (ambiente bochornoso).
+
+ET (Evapotranspiración)
+  Cantidad de agua transferida desde la superficie terrestre hacia la atmósfera
+  por evaporación del suelo y transpiración de las plantas. Medida en mm/intervalo.
+  Davis WeatherLink la calcula con la ecuación de Penman-Monteith simplificada
+  usando radiación solar, temperatura y humedad.
+
+HEAT INDEX (Índice de calor / Sensación térmica por calor)
+  Temperatura aparente que siente el cuerpo humano combinando temperatura del
+  aire y humedad relativa. A mayor humedad, el cuerpo elimina calor con más
+  dificultad mediante la evaporación del sudor, aumentando la sensación de calor.
+  Calculado con la ecuación de Rothfusz (NOAA).
+
+RADIACIÓN SOLAR (Solar Rad / Solar Radiation)
+  Potencia de radiación electromagnética proveniente del Sol que incide sobre
+  una superficie horizontal por unidad de área. Unidades: W/m² (vatios por
+  metro cuadrado). El máximo teórico en El Salvador a mediodía solar es
+  ≈ 1 000–1 100 W/m². Davis la mide con fotodiodo de silicio.
+
+THSW INDEX (Temperature-Humidity-Sun-Wind Index)
+  Temperatura aparente que combina temperatura, humedad, radiación solar y
+  velocidad del viento. Más completo que el Heat Index (no incluye sol) y que
+  el THW Index (no incluye sol). Valores muy altos indican estrés térmico severo.
+
+THW INDEX (Temperature-Humidity-Wind Index)
+  Similar al Heat Index pero también incorpora el efecto refrigerante del viento.
+  No incluye radiación solar. Intermedio entre Heat Index y THSW.
+
+WET BULB (Temperatura de bulbo húmedo)
+  Temperatura más baja que puede alcanzar un termómetro cubierto de tela
+  húmeda en corriente de aire. Combina temperatura y humedad. Límite físico:
+  no puede ser mayor que la temperatura del aire ni menor que el punto de rocío.
+  Relevante en medicina (riesgo de golpe de calor): Wet Bulb > 35 °C es letal
+  incluso para humanos sanos.
+
+WIND CHILL (Sensación térmica por frío / Viento-frío)
+  Temperatura aparente causada por el efecto combinado del frío y el viento.
+  El viento acelera la pérdida de calor de la piel. Fórmula NWS (2001):
+      WC = 35.74 + 0.6215·T − 35.75·V^0.16 + 0.4275·T·V^0.16
+  donde T es temperatura en °F y V es velocidad en mph. En climas tropicales
+  como El Salvador rara vez aplica (T > 10 °C), por lo que WeatherLink
+  reporta Wind Chill ≈ Temp cuando el viento es bajo.
+
+WIND RUN (Recorrido del viento)
+  Distancia total recorrida por el viento durante un intervalo de tiempo.
+  Calculado como: Wind Run = Avg Wind Speed × duración del intervalo.
+  Unidades: km o millas. Indica el "volumen" de aire que pasó por el anemómetro.
+
+────────────────────────────────────────────────────────────────────────────────
+  IV.  VISUALIZACIÓN Y DASHBOARD
+────────────────────────────────────────────────────────────────────────────────
+
+CONNECTGAPS
+  Propiedad de trazas Plotly. Si es `false`, los valores nulos (None / NaN)
+  producen cortes visibles en la línea, reflejando ausencia real de dato.
+  Si es `true`, Plotly conecta los extremos del corte con una línea recta.
+  En el panel de nubosidad se usa `connectgaps: false` para mostrar los
+  períodos nocturnos como gaps y no como valores interpolados.
+
+DAY-INDEXED JSON
+  Estructura de datos usada en los paneles de panning para optimizar la
+  carga en el navegador. En lugar de embeber 250 000 timestamps ISO en el HTML,
+  solo se almacenan los valores numéricos por día:
+      { "2025-02-01": { "est1": { "col1": [v0, v1, ...], "col2": [...] } } }
+  El timestamp de cada muestra se reconstruye en JS como t₀ + i × intervalo_ms.
+  Resultado: archivos HTML de ~1.3–3 MB en lugar de ~15 MB; Plotly.react()
+  renderiza ~288 puntos/día en lugar de 250 000.
+
+IFRAME (Inline Frame)
+  Elemento HTML que incrusta una página web dentro de otra. En el dashboard,
+  cada panel complejo (correlación, tendencias, paneles de panning, estadísticas)
+  se sirve como un HTML independiente cargado dentro de un `<iframe>`.
+  Ventajas: aislamiento de JS/CSS entre paneles, carga lazy (solo se descarga
+  cuando el usuario activa la pestaña), y modularidad de archivos.
+
+LAZY LOADING (Carga diferida)
+  Patrón de optimización donde un recurso (imagen, iframe, script) no se
+  descarga hasta que el usuario lo necesita. En el dashboard, cada iframe
+  tiene `data-src` con la URL real. El atributo `src` se asigna solo cuando
+  el usuario activa la pestaña correspondiente, evitando cargar ~20 MB de
+  HTML al abrir el dashboard.
+
+PLOTLY.REACT()
+  Función de la API de Plotly.js que actualiza un gráfico existente de forma
+  eficiente (diff de trazas), a diferencia de `Plotly.newPlot()` que lo
+  reconstruye desde cero. Se usa en los paneles de panning para re-renderizar
+  ~288 puntos al cambiar de día, evitando re-dibujar los 250 000 puntos del
+  dataset completo.
+
+POLAR CHART (Gráfica polar / Rosa de vientos)
+  Tipo de gráfico donde los datos se representan en coordenadas polares
+  (ángulo = dirección, radio = magnitud). En meteorología se usa para la
+  rosa de vientos: el ángulo es la dirección desde la que sopla el viento
+  (0° = Norte, 90° = Este) y el radio es la frecuencia o velocidad media.
+
+TRAZA (Trace en Plotly)
+  Cada conjunto de datos que se dibuja en un gráfico Plotly se llama traza.
+  Un gráfico puede tener múltiples trazas (líneas, barras, áreas) superpuestas.
+  En la rosa de vientos mensual hay 17 trazas por estación (una por mes).
+
+────────────────────────────────────────────────────────────────────────────────
+  V.  INSTRUMENTACIÓN METEOROLÓGICA
+────────────────────────────────────────────────────────────────────────────────
+
+ANEMÓMETRO
+  Instrumento que mide la velocidad del viento. La estación Davis Vantage Pro2
+  usa un anemómetro de cazoletas (cup anemometer) que gira con el viento.
+  Mide: velocidad media del intervalo, velocidad máxima en ráfaga y dirección.
+
+BARÓMETRO / PRESIÓN BAROMÉTRICA
+  Instrumento y medida de la presión atmosférica, típicamente en hPa o mb
+  (milibares; 1 hPa = 1 mb). La presión estándar a nivel del mar es 1013.25 hPa.
+  Davis Vantage Pro2 mide tanto la presión barométrica (ajustada a nivel del mar)
+  como la presión absoluta (presión real en el lugar de la estación, menor en
+  altitud).
+
+DAVIS VANTAGE PRO2
+  Estación meteorológica automática de referencia semi-profesional fabricada por
+  Davis Instruments (EE.UU.). Mide temperatura, humedad, presión barométrica,
+  velocidad y dirección del viento, lluvia, radiación solar y UV. Los datos se
+  registran en un datalogger y se exportan en formato CSV mediante WeatherLink.
+  Ambas estaciones del proyecto (EEP y UES) usan este modelo.
+
+DATALOGGER
+  Dispositivo electrónico que registra automáticamente mediciones de sensores a
+  intervalos regulares (5 min en EEP, 5 min en UES tras los primeros días).
+  Los datos se almacenan en memoria interna y se sincronizan con el software
+  WeatherLink vía USB o WiFi.
+
+PLUVIÓMETRO (Rain Gauge)
+  Instrumento que mide la cantidad de lluvia acumulada. Davis usa un pluviómetro
+  de balancín (tipping bucket): cada basculación equivale a 0.2 mm de lluvia.
+  El campo "Rain" en el CSV indica la lluvia caída durante cada intervalo (mm).
+
+PIRANÓMETRO (Solar Radiation Sensor)
+  Sensor que mide la irradiancia solar global (directa + difusa) sobre una
+  superficie horizontal. Davis Vantage Pro2 incluye un fotodiodo de silicio
+  calibrado que entrega valores en W/m². Usado en este proyecto para calcular el
+  índice de nubosidad y la evapotranspiración.
+
+WEATHERLINK
+  Software de Davis Instruments para registrar, visualizar y exportar datos de
+  estaciones Vantage Pro2. Los archivos CSV usados en este proyecto fueron
+  exportados desde WeatherLink con todos los campos disponibles (45+ columnas).
+
+================================================================================
+  Glosario elaborado para el proyecto ANN Métodos Numéricos 2026
+  Estaciones: 7GT-EEP (San Luis Talpa) · 7GT-UES (Univ. de El Salvador)
+================================================================================
